@@ -186,7 +186,8 @@ var DRIVERS=['учёба','люди','сон','погода','гормоны','�
 var STRENGTH={'ноги+ягодицы':['ноги','ягодицы'],'спина+грудь':['спина','грудь'],'фулбади':['ноги','ягодицы','спина','руки']};
 var OTHER=['танцы','пилатес','акробатика'];
 var CODE={'ноги+ягодицы':'Н','спина+грудь':'С','фулбади':'Ф','танцы':'Т','пилатес':'П','акробатика':'А'};
-var GROUPS=['ноги','ягодицы','спина','грудь','руки'];
+var GROUPS=['ноги','ягодицы','спина','грудь','руки','плечи'];
+function musclesOf(w){var m=(STRENGTH[w.type]||[]).slice();(w.muscles||[]).forEach(function(x){if(m.indexOf(x)<0)m.push(x)});return m}
 var WFEEL=['легко','нормально','тяжело'];
 var STUDY=[['done','сделала всё'],['attended','сходила на пары'],['missed','не успела'],['skip','сегодня не нужно']];
 var STUDY_LABEL={done:'сделала всё',attended:'сходила на пары',missed:'не успела',skip:'не нужно'};
@@ -315,7 +316,7 @@ function cellTrain(s,g){
 
 /* ---------- strength analysis ---------- */
 function weekSessions(ws){var n=0;for(var i=0;i<7;i++)n+=strengthOf(G(addDays(ws,i))).length;return n}
-function coverage(days,end){var c={};GROUPS.forEach(function(x){c[x]=0});dayList(days,end).forEach(function(d){strengthOf(G(d)).forEach(function(w){STRENGTH[w.type].forEach(function(x){c[x]++})})});return c}
+function coverage(days,end){var c={};GROUPS.forEach(function(x){c[x]=0});dayList(days,end).forEach(function(d){strengthOf(G(d)).forEach(function(w){musclesOf(w).forEach(function(x){c[x]++})})});return c}
 function strengthInsight(){
   var ws=weekStart(TODAY),n=weekSessions(ws),left=6-dow(TODAY);
   var hist=[1,2,3,4].map(function(k){return weekSessions(addDays(ws,-7*k))});
@@ -533,7 +534,7 @@ function agg(ds){
   A.vit=gs.filter(function(g){return g.vitamins}).length;
   A.sd=gs.filter(function(g){return g.study==='done'}).length;A.sa=gs.filter(function(g){return g.study==='attended'}).length;A.sm=gs.filter(function(g){return g.study==='missed'}).length;A.sNeed=A.sd+A.sa+A.sm;
   A.str=0;A.oth=0;A.cov={};GROUPS.forEach(function(x){A.cov[x]=0});
-  gs.forEach(function(g){strengthOf(g).forEach(function(w){A.str++;STRENGTH[w.type].forEach(function(x){A.cov[x]++})});sessions(g).forEach(function(w){if(!STRENGTH[w.type])A.oth++})});
+  gs.forEach(function(g){strengthOf(g).forEach(function(w){A.str++;musclesOf(w).forEach(function(x){A.cov[x]++})});sessions(g).forEach(function(w){if(!STRENGTH[w.type])A.oth++})});
   var run=0;A.lowRun=0;ds.forEach(function(d){var g=G(d);if(g&&g.mood!=null&&g.mood<=2){run++;if(run>A.lowRun)A.lowRun=run}else run=0});
   var fr={};gs.forEach(function(g){(g.feelings||[]).forEach(function(x){fr[x]=(fr[x]||0)+1})});
   A.feel=Object.keys(fr).sort(function(a,b){return fr[b]-fr[a]}).slice(0,3).map(function(k){return {k:k,n:fr[k]}});
@@ -558,7 +559,7 @@ function observations(A,minN){
 function advice(A,ctx){
   var a=[];
   if(ctx.week&&A.str<GOAL.strength){
-    var zero=GROUPS.filter(function(x){return A.cov[x]===0}),map={'ноги':'ноги+ягодицы','ягодицы':'ноги+ягодицы','спина':'спина+грудь','грудь':'спина+грудь','руки':'фулбади'},sug=[];
+    var zero=GROUPS.filter(function(x){return A.cov[x]===0}),map={'ноги':'ноги+ягодицы','ягодицы':'ноги+ягодицы','спина':'спина+грудь','грудь':'спина+грудь','руки':'фулбади','плечи':'фулбади'},sug=[];
     zero.forEach(function(x){if(sug.indexOf(map[x])<0)sug.push(map[x])});
     if(!sug.length)sug=['ноги+ягодицы','спина+грудь','фулбади'];
     a.push('Силовых '+A.str+' из '+GOAL.strength+'. Запланируй на следующую неделю: '+sug.slice(0,GOAL.strength-A.str||1).join(', ')+'.');
