@@ -15,7 +15,7 @@ def f1(x):
 
 
 def bmr(w):
-    return 10 * w + 6.25 * 173 - 5 * 20 - 161
+    return 1444 + 10 * (w - 74.6)  # базовый обмен по InBody
 
 
 def span(days, start, end):  # days: {"YYYY-MM-DD": {...}}

@@ -648,7 +648,7 @@ function viewReports(){
 
 /* ---------- WEIGHT ---------- */
 var BODY={h:173,age:20};
-function bmr(w){return 10*w+6.25*BODY.h-5*BODY.age-161}
+function bmr(w){return 1444+10*(w-74.6)} /* базовый обмен по InBody, поправка 10 ккал на кг */
 function weightDays(){return Object.keys(DATA.days).filter(function(d){return DATA.days[d].weight!=null&&d<=TODAY}).sort()}
 function wAvg(end,n){var a=[];for(var i=0;i<n;i++){var g=G(addDays(end,-i));if(g&&g.weight!=null)a.push(g.weight)}return avg(a)}
 function weightAnalysis(){
@@ -690,7 +690,7 @@ function weightVerdict(r){
 }
 function viewWeight(){
   var r=weightAnalysis();
-  if(!r.n)return '<section class="card"><h2>Похудение</h2><div class="cap">Вес пока не записан. Напиши боту «вес 72.0», когда взвесишься. Рост 173 см.</div></section>';
+  if(!r.n)return '<section class="card"><h2>Похудение</h2><div class="cap">Вес пока не записан. Напиши боту «вес 72.0», когда взвесишься. Рост 173 см, последний замер InBody: 74,6 кг.</div></section>';
   var vd=weightVerdict(r),ds=dayList(42,TODAY),raw=ds.map(function(d){var g=G(d);return g&&g.weight!=null?g.weight:null}),
       sm=ds.map(function(d){return wAvg(d,7)});
   var all=raw.concat(sm).filter(function(x){return x!=null}),mn=Math.floor(Math.min.apply(null,all)-0.5),mx=Math.ceil(Math.max.apply(null,all)+0.5);
@@ -708,7 +708,7 @@ function viewWeight(){
       '<div class="tile"><span class="k">Часы (активность)</span><span class="v">'+f0(r.burnT)+'</span><span class="u">ккал в день</span></div>'+
       '<div class="tile"><span class="k">Всего тратишь</span><span class="v">'+f0(r.out)+'</span><span class="u">ккал в день</span></div>'+
       '<div class="tile"><span class="k">Съедаешь</span><span class="v">'+f0(r.inT)+'</span><span class="u">ккал в день</span></div></div>'+
-      '<div class="cap">Часы считают только активные калории, поэтому обмен в покое добавлен по формуле (рост 173 см, возраст принят 20 лет, вес по средней). Это оценка с погрешностью около 10%, а главное доказательство всегда вес. Дней с едой и расходом: '+r.bn+' из 7.</div></section>';
+      '<div class="cap">Часы считают только активные калории, поэтому обмен в покое добавлен по формуле (по замеру InBody 1444 ккал при 74,6 кг, поправка на текущий вес). Это оценка с погрешностью около 10%, а главное доказательство всегда вес. Дней с едой и расходом: '+r.bn+' из 7.</div></section>';
   }
   return h;
 }
