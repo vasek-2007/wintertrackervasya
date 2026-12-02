@@ -397,7 +397,7 @@ def main():
         state["last_prompt"] = today
 
     # отчёты после вечерней анкеты: воскресенье и последний день месяца, в 23:00
-    if state["chat_id"] and now.hour == 23:
+    if state["chat_id"] and now.hour == 23 and now.minute >= 30:
         if now.weekday() == 6 and state.get("last_week") != today:
             send(state["chat_id"], report.weekly(days, now.date()))
             state["last_week"] = today
