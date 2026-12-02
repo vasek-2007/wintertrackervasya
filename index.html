@@ -92,6 +92,7 @@ button.cd{cursor:pointer}
 .mk{width:30px;height:30px;border-radius:50%;border:1.3px solid rgba(240,200,206,.35);display:grid;place-items:center;font-size:13px;font-weight:500;color:#fff3ec}
 .mk.on{background:linear-gradient(145deg,#d9788f,#9e2549);border-color:#f2bcc6}
 .mk.half{background:linear-gradient(90deg,#c4506f 50%,transparent 50%);border-color:#f2bcc6}
+.mk.qi{background:var(--m5);border-color:transparent;color:#2a0d19}.mk.qa{background:var(--m3);border-color:transparent}.mk.qb{background:var(--m1);border-color:transparent;color:#d9c0d4}
 .mk.na{border-style:dashed;border-color:rgba(240,200,206,.2);color:var(--muted)}
 .mk.m1{background:var(--m1);border-color:transparent}.mk.m2{background:var(--m2);border-color:transparent}.mk.m3{background:var(--m3);border-color:transparent}
 .mk.m4{background:var(--m4);border-color:transparent;color:#2a0d19}.mk.m5{background:var(--m5);border-color:transparent;color:#2a0d19}
@@ -384,9 +385,19 @@ function saveToday(){
 }
 
 /* ---------- CALENDAR (mood) ---------- */
+function cellDay(s,g){
+  if(!g||s>TODAY)return '<span class="mk" style="visibility:hidden"></span>';
+  var c=0,n=0;HROWS.forEach(function(r){if(r[3]!=='of')return;var st=hstate(g,r[0]);if(!eligible(st))return;n++;if(done(st))c++});
+  if(!n)return '<span class="mk" style="visibility:hidden"></span>';
+  var q=c===n?'qi':c/n>=0.5?'qa':'qb';
+  return '<span class="mk '+q+'" title="'+c+' из '+n+'" style="font-size:11px">'+c+'/'+n+'</span>';
+}
 function viewCalendar(){
   var y=calM.y,m=calM.m;
-  var h='<section class="card">'+calHead(y,m)+monthGrid(y,m,cellMood,true)+
+  var h='<section class="card">'+calHead(y,m)+monthGrid(y,m,cellDay,true)+
+    '<div class="legend"><span><i style="background:var(--m5)"></i>идеальный день</span><span><i style="background:var(--m3)"></i>средний</span><span><i style="background:var(--m1)"></i>плохой</span></div>'+
+    '<div class="cap">Считаются привычки: витамины, учёба (в нужные дни), сон 7 ч+, питание. Идеальный день: сделано всё. Средний: не меньше половины. Плохой: меньше половины.</div></section>';
+  h+='<section class="card"><h2>Настроение</h2>'+monthGrid(y,m,cellMood,false)+
     '<div class="legend">'+[1,2,3,4,5].map(function(n){return '<span><i style="background:var(--m'+n+')"></i>'+n+(n===1?' тяжело':n===5?' отлично':'')+'</span>'}).join('')+'</div></section>';
   return h+detail(selDay);
 }
