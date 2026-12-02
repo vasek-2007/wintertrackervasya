@@ -57,6 +57,62 @@ HELP = (
 )
 
 
+FEELINGS = ["спокойно", "радостно", "вдохновение", "нормально", "тревожно", "много переживала", "раздражение", "грусть", "одиночество", "апатия", "устала"]
+DRIVERS = ["учёба", "люди", "сон", "погода", "гормоны", "ничего особенного"]
+
+
+def kb(day, d):
+    """Клавиатуры опроса с отметками выбранного. Возвращает {kind: reply_markup}."""
+    iso = day.isoformat()
+    d = d or {}
+
+    def scale(kind, cur):
+        return [[{"text": ("✓ " if cur == i else "") + str(i), "callback_data": f"{kind}:{iso}:{i}"} for i in range(1, 6)]]
+
+    def chips(kind, items, cur):
+        cur = cur or []
+        rows = [{"text": ("✓ " if x in cur else "") + x, "callback_data": f"{kind}:{iso}:{i}"} for i, x in enumerate(items)]
+        return [rows[i:i + 2] for i in range(0, len(rows), 2)]
+
+    return {
+        "m": {"inline_keyboard": scale("m", d.get("mood"))},
+        "e": {"inline_keyboard": scale("e", d.get("energy"))},
+        "f": {"inline_keyboard": chips("f", FEELINGS, d.get("feelings"))},
+        "d": {"inline_keyboard": chips("d", DRIVERS, d.get("drivers"))},
+    }
+
+
+def send_survey(chat_id, day, days):
+    k = kb(day, days.get(day.isoformat()))
+    for kind, text in (("m", "Настроение сегодня: 1 тяжело, 5 отлично"), ("e", "Энергия: 1 нет сил, 5 полно сил"),
+                       ("f", "Что чувствовала? Можно несколько"), ("d", "Что повлияло? Можно несколько")):
+        api("sendMessage", chat_id=chat_id, text=text, reply_markup=json.dumps(k[kind]))
+
+
+def handle_callback(cb, days, chat_id):
+    kind, iso, val = cb["data"].split(":")
+    day = datetime.date.fromisoformat(iso)
+    d = days.setdefault(iso, {"workouts": [], "feelings": [], "drivers": []})
+    if kind == "m":
+        d["mood"] = int(val)
+    elif kind == "e":
+        d["energy"] = int(val)
+    else:
+        key, items = ("feelings", FEELINGS) if kind == "f" else ("drivers", DRIVERS)
+        name = items[int(val)]
+        cur = d.setdefault(key, [])
+        if name in cur:
+            cur.remove(name)
+        else:
+            cur.append(name)
+    try:
+        api("answerCallbackQuery", callback_query_id=cb["id"])
+        api("editMessageReplyMarkup", chat_id=cb["message"]["chat"]["id"], message_id=cb["message"]["message_id"],
+            reply_markup=json.dumps(kb(day, d)[kind]))
+    except Exception as e:  # устаревшая кнопка или нет изменений
+        print("callback:", e)
+
+
 def api(method, **params):
     data = urllib.parse.urlencode(params).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/{method}", data=data)
@@ -279,12 +335,17 @@ def main():
     days = days_doc["days"]
     before = json.dumps(days, sort_keys=True)
 
-    for u in api("getUpdates", offset=state["offset"], timeout=0, allowed_updates=json.dumps(["message"])):
+    for u in api("getUpdates", offset=state["offset"], timeout=0, allowed_updates=json.dumps(["message", "callback_query"])):
         uid = u["update_id"]
         state["offset"] = max(state["offset"], uid + 1)
         if uid in state["seen"]:
             continue
         state["seen"] = (state["seen"] + [uid])[-300:]
+        cb = u.get("callback_query")
+        if cb:
+            if state["chat_id"] and cb["message"]["chat"]["id"] == state["chat_id"]:
+                handle_callback(cb, days, state["chat_id"])
+            continue
         msg = u.get("message")
         if not msg:
             continue
@@ -300,7 +361,8 @@ def main():
             send(chat["id"], "Привет ♡ Я записываю твои данные для трекера.\n\n" + HELP)
             continue
         if text.startswith(("/ask", "/опрос")):
-            send(chat["id"], "Добрый вечер ♡ Как день? Пришли, что есть, одной строкой:\n\n" + HELP)
+            send(chat["id"], "Добрый вечер ♡ Выбери кнопками, потом пришли цифры одной строкой:\n\n" + HELP)
+            send_survey(chat["id"], base_day, days)
             continue
         photo = download_photo(msg, f"{base_day.isoformat()}_{uid}")
         day, fields, got = parse(text, base_day) if text else (base_day, {}, [])
@@ -316,7 +378,8 @@ def main():
     now = datetime.datetime.now(TZ)
     today = now.date().isoformat()
     if state["chat_id"] and PROMPT_HOUR <= now.hour <= 23 and state["last_prompt"] != today:
-        send(state["chat_id"], "Добрый вечер ♡ Как день? Пришли, что есть, одной строкой:\n\n" + HELP)
+        send(state["chat_id"], "Добрый вечер ♡ Выбери кнопками, потом пришли цифры одной строкой:\n\n" + HELP)
+        send_survey(state["chat_id"], now.date(), days)
         state["last_prompt"] = today
 
     # отчёты после вечерней анкеты: воскресенье и последний день месяца, в 23:00
