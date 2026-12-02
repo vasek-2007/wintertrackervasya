@@ -298,6 +298,9 @@ def main():
         if text.startswith(("/start", "/help")):
             send(chat["id"], "Привет ♡ Я записываю твои данные для трекера.\n\n" + HELP)
             continue
+        if text.startswith(("/ask", "/опрос")):
+            send(chat["id"], "Добрый вечер ♡ Как день? Пришли, что есть, одной строкой:\n\n" + HELP)
+            continue
         photo = download_photo(msg, f"{base_day.isoformat()}_{uid}")
         day, fields, got = parse(text, base_day) if text else (base_day, {}, [])
         log_inbox(day, when, text, photo)
