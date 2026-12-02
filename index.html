@@ -353,35 +353,15 @@ function viewToday(){
     '<div class="tile"><span class="k">Сон</span><span class="v">'+(t.sleepH==null?'—':f1(t.sleepH))+'</span><span class="u">часов, цель '+GOAL.sleep+'</span>'+progress(t.sleepH,GOAL.sleep)+'</div>'+
     '</div><div class="macros">'+
     [['Белки',t.p,GOAL.p],['Жиры',t.f,GOAL.f],['Углеводы',t.c,GOAL.c]].map(function(m){return '<div><span><b>'+m[0]+'</b> '+f0(m[1])+' / '+m[2]+' г</span>'+progress(m[1],m[2])+'</div>'}).join('')+'</div></section>';
-  h+='<section class="card"><h2>Вечерняя отметка</h2><form id="checkin" autocomplete="off">'+
-    '<fieldset><legend>Настроение</legend>'+scale('mood',t.mood)+'<div class="hint">1 — тяжело, 5 — отлично</div></fieldset>'+
-    '<fieldset><legend>Энергия</legend>'+scale('energy',t.energy)+'</fieldset>'+
-    '<fieldset><legend>Что чувствовала</legend><div class="row">'+chips('feelings',FEELINGS,t.feelings)+'</div></fieldset>'+
-    '<fieldset><legend>Что повлияло</legend><div class="row">'+chips('drivers',DRIVERS,t.drivers)+'</div></fieldset>'+
-    '<fieldset><legend>Главное за день</legend><textarea id="f-note" placeholder="Одна-две строки">'+esc(t.note||'')+'</textarea></fieldset>'+
-    '<fieldset><legend>Сон</legend><div class="fields">'+
-      '<label class="f">Легла<input type="time" id="f-bed" value="'+esc(t.bed||'')+'"></label>'+
-      '<label class="f">Встала<input type="time" id="f-wake" value="'+esc(t.wake||'')+'"></label></div>'+
-      '<div class="row" style="margin-top:8px">'+chips('rested',['выспалась','не выспалась'],t.rested,true)+'</div></fieldset>'+
-    '<fieldset><legend>Цифры дня</legend><div class="fields">'+
-      '<label class="f">Шаги<input type="number" inputmode="numeric" id="f-steps" value="'+(t.steps==null?'':t.steps)+'"></label>'+
-      '<label class="f">Ккал<input type="number" inputmode="numeric" id="f-kcal" value="'+(t.kcal==null?'':t.kcal)+'"></label>'+
-      '<label class="f">Белки, г<input type="number" inputmode="numeric" id="f-p" value="'+(t.p==null?'':t.p)+'"></label>'+
-      '<label class="f">Жиры, г<input type="number" inputmode="numeric" id="f-f" value="'+(t.f==null?'':t.f)+'"></label>'+
-      '<label class="f">Углеводы, г<input type="number" inputmode="numeric" id="f-c" value="'+(t.c==null?'':t.c)+'"></label></div>'+
-      '<div class="hint">Калории и БЖУ из FatSecret, шаги и сон из Mi Fitness. Питание считается выполненным, если калории в пределах 1800 ± 150.</div></fieldset>'+
-    '<fieldset><legend>Витамины</legend><div class="row"><button type="button" class="chip" data-group="vitamins" data-val="1" aria-pressed="'+(!!t.vitamins)+'">Выпила сегодня</button></div></fieldset>'+
-    '<fieldset><legend>Учёба</legend><div class="row">'+STUDY.map(function(s){return '<button type="button" class="chip" data-group="study" data-val="'+s[0]+'" aria-pressed="'+(t.study===s[0])+'">'+s[1]+'</button>'}).join('')+'</div>'+
-      '<div class="hint">Дни с «не нужно» не попадают в подсчёт. «Сходила на пары» засчитывается.</div></fieldset>'+
-    '<fieldset><legend>Тренировка</legend>'+
-      '<div class="hint" style="margin:-4px 0 8px">Силовая</div><div class="row">'+chips('wtype',Object.keys(STRENGTH),null,true)+'</div>'+
-      '<div class="hint" style="margin:12px 0 8px">Другое</div><div class="row">'+chips('wtype',OTHER,null,true)+'</div>'+
-      '<div class="fields" style="margin-top:10px"><label class="f">Минут<input type="number" inputmode="numeric" id="f-wmin" placeholder="60"></label></div>'+
-      '<div class="row" style="margin-top:8px">'+chips('wfeel',WFEEL,null,true)+'</div>'+
-      '<div class="actions" style="margin-top:10px"><button type="button" class="btn ghost" style="font-size:14px" data-act="addw">Добавить тренировку</button></div>'+
-      '<div class="wl" id="wlist"></div></fieldset>'+
-    '<div class="actions"><button type="submit" class="btn">Сохранить день</button><span class="hint">Позже эти же поля будут приходить из Telegram.</span></div>'+
-    '</form></section>';
+  var stN={done:'сделала всё',attended:'сходила на пары',missed:'не успела',skip:'сегодня не нужно'};
+  var ws=sessions(t).map(function(x){return esc(x.type)+', '+x.min+' мин, '+esc(x.feel)}).join('<br>');
+  var rows=[['Настроение',t.mood!=null?t.mood+' из 5':null],['Энергия',t.energy!=null?t.energy+' из 5':null],
+    ['Что чувствовала',(t.feelings||[]).length?esc(t.feelings.join(', ')):null],['Что повлияло',(t.drivers||[]).length?esc(t.drivers.join(', ')):null],
+    ['Сон',t.bed?esc(t.bed)+' – '+esc(t.wake):null],['Расход часов',t.burn!=null?f0(t.burn)+' ккал':null],['Вес',t.weight!=null?f1(t.weight)+' кг':null],
+    ['Витамины',t.vitamins==null?null:(t.vitamins?'да':'нет')],['Учёба',t.study?stN[t.study]:null],['Тренировки',ws||null],['Заметка',t.note?esc(t.note):null]]
+    .filter(function(r){return r[1]!=null});
+  h+='<section class="card"><h2>Записано за сегодня</h2>'+(rows.length?rows.map(function(r){return '<div class="line"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'}).join(''):'<div class="cap">Пока ничего. Пришли данные боту в Telegram.</div>')+
+    '<div class="cap">Сайт только показывает данные. Всё вносится через бота.</div></section>';
   return h;
 }
 function renderWlist(){
@@ -719,7 +699,6 @@ var VIEWS={today:viewToday,calendar:viewCalendar,charts:viewCharts,habits:viewHa
 function render(){
   document.getElementById('view').innerHTML=(VIEWS[tab]||viewToday)();
   Array.prototype.forEach.call(document.querySelectorAll('#tabs a'),function(a){if(a.getAttribute('data-tab')===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(tab==='today')renderWlist();
 }
 function route(){var h=(location.hash||'#today').slice(1);tab=VIEWS[h]?h:'today';render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
