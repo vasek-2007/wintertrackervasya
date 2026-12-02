@@ -541,7 +541,7 @@ function agg(ds){
   A.bed=avg(gs.filter(function(g){return g.bed}).map(function(g){var m=tmin(g.bed);return m<720?m+1440:m}));
   A.steps=avg(col(function(g){return g.steps}));A.stepsN=gs.filter(function(g){return g.steps!=null}).length;A.steps8=gs.filter(function(g){return g.steps!=null&&g.steps>=GOAL.steps}).length;
   A.lowK=gs.filter(function(g){return g.kcal!=null&&g.kcal<1450}).length;A.kcal=avg(col(function(g){return g.kcal}));A.kcalN=gs.filter(function(g){return g.kcal!=null}).length;A.kcalOk=gs.filter(function(g){return g.kcal!=null&&Math.abs(g.kcal-GOAL.kcal)<=GOAL.kcalTol}).length;
-  A.prot=avg(col(function(g){return g.p}));
+  A.prot=avg(col(function(g){return g.p}));A.fat=avg(col(function(g){return g.f}));A.carb=avg(col(function(g){return g.c}));
   A.vit=gs.filter(function(g){return g.vitamins}).length;
   A.sd=0;A.sa=gs.filter(function(g){return g.study==='attended'||g.study==='done'}).length;A.sm=gs.filter(function(g){return g.study==='missed'}).length;A.sNeed=A.sd+A.sa+A.sm;
   A.str=0;A.oth=0;A.cov={};GROUPS.forEach(function(x){A.cov[x]=0});
@@ -592,8 +592,8 @@ function tilesFor(A,P,tgt){
   return '<div class="tiles">'+
     '<div class="tile"><span class="k">Настроение</span><span class="v">'+f1(A.mood)+'</span><span class="u">'+(P?d(A.mood,P.mood,''):'из 5')+'</span></div>'+
     '<div class="tile"><span class="k">Сон</span><span class="v">'+f1(A.sleep)+'</span><span class="u">ч, '+A.nights7+' из '+A.sleepN+' ночей от 7</span></div>'+
-    '<div class="tile"><span class="k">Шаги</span><span class="v">'+f0(A.steps)+'</span><span class="u">'+A.steps8+' дн. с 8000+</span></div>'+
-    '<div class="tile"><span class="k">Питание</span><span class="v">'+A.kcalOk+' из '+A.kcalN+'</span><span class="u">дней в 1800 ± 150</span></div>'+
+    '<div class="tile"><span class="k">Шаги в среднем</span><span class="v">'+f0(A.steps)+'</span><span class="u">в день, '+A.steps8+' дн. с 8000+</span></div>'+
+    '<div class="tile"><span class="k">Калорийность</span><span class="v">'+f0(A.kcal)+'</span><span class="u">ккал в день, Б '+f0(A.prot)+' / Ж '+f0(A.fat)+' / У '+f0(A.carb)+'</span></div>'+
     '<div class="tile"><span class="k">Учёба</span><span class="v">'+(A.sNeed?(A.sd+A.sa)+' из '+A.sNeed:'—')+'</span><span class="u">'+A.sa+' была, '+A.sm+' нет</span></div>'+
     '<div class="tile"><span class="k">Силовые</span><span class="v">'+A.str+(tgt?' из '+tgt:'')+'</span><span class="u">'+A.oth+' других тренировок</span></div></div>';
 }
@@ -633,7 +633,7 @@ function monthReport(y,m){
 }
 function viewReports(){
   var td=parse(TODAY),lm=td.getMonth()===0?11:td.getMonth()-1,ly=td.getMonth()===0?td.getFullYear()-1:td.getFullYear();
-  return '<section class="card"><h2>Отчёты</h2><div>Каждое воскресенье вечером я буду присылать итоги недели, а в последний день месяца отчёт за месяц с советами. Пока бот не подключён, они считаются здесь по тем же данным.</div></section>'+
+  return '<section class="card"><h2>Отчёты</h2><div>Каждое воскресенье вечером я буду присылать итоги недели, а в последний день месяца отчёт за месяц с советами. Здесь они считаются по твоим данным в любой момент, и такие же приходят тебе в Telegram.</div></section>'+
     weekReport(weekStart(TODAY),true)+weekReport(addDays(weekStart(TODAY),-7),false)+monthReport(ly,lm);
 }
 

@@ -52,7 +52,7 @@ def report(days, start, end, title, monthly=False):
     L = [title, ""]
     L.append(f"Дней с записями: {len(g)} из {nd}.")
     mood, sleep, steps = (avg([x.get(k) for x in g.values()]) for k in ("mood", "sleepH", "steps"))
-    L.append(f"Настроение {f1(mood)} из 5, сон {f1(sleep)} ч, шаги {round(steps) if steps else '—'} в среднем.")
+    L.append(f"Настроение {f1(mood)} из 5, сон {f1(sleep)} ч в среднем.")
     obs, adv = [], []
     # привычки
     vit = [x["vitamins"] for x in g.values() if "vitamins" in x]
@@ -67,10 +67,12 @@ def report(days, start, end, title, monthly=False):
         L.append(f"Сон 7 ч+: {sum(1 for v in sl if v >= 7)} из {len(sl)} дн.")
     kc = [x["kcal"] for x in g.values() if x.get("kcal") is not None]
     if kc:
-        L.append(f"Питание в 1800 ±150: {sum(1 for v in kc if 1650 <= v <= 1950)} из {len(kc)} дн., в среднем {round(avg(kc))} ккал.")
+        pf = [avg([x.get(k) for x in g.values()]) for k in ("p", "f", "c")]
+        mac = f", Б {round(pf[0])} / Ж {round(pf[1])} / У {round(pf[2])} г" if all(v is not None for v in pf) else ""
+        L.append(f"Калорийность в среднем {round(avg(kc))} ккал в день{mac}. В коридоре 1800 ± 150: {sum(1 for v in kc if 1650 <= v <= 1950)} из {len(kc)} дн.")
     st = [x["steps"] for x in g.values() if x.get("steps") is not None]
     if st:
-        L.append(f"Шаги 8000+: {sum(1 for v in st if v >= 8000)} из {len(st)} дн.")
+        L.append(f"Шаги в среднем {round(avg(st))} в день, 8000+ в {sum(1 for v in st if v >= 8000)} из {len(st)} дн.")
     # тренировки
     strength = [w for x in g.values() for w in x.get("workouts", []) if w["type"] in STRENGTH]
     other = [w for x in g.values() for w in x.get("workouts", []) if w["type"] not in STRENGTH]
