@@ -55,6 +55,7 @@
    "workouts": []
   },
   "2026-11-30": {
+   "bed": "07:04",
    "burn": 532,
    "c": 168,
    "drivers": [],
@@ -62,12 +63,15 @@
    "feelings": [],
    "kcal": 1326,
    "p": 76,
+   "sleepH": 3.25,
    "steps": 4689,
    "study": "attended",
    "study_src": "auto",
+   "wake": "15:42",
    "workouts": []
   },
   "2026-12-01": {
+   "bed": "21:51",
    "burn": 518,
    "c": 196,
    "drivers": [],
@@ -75,9 +79,11 @@
    "feelings": [],
    "kcal": 1853,
    "p": 83,
+   "sleepH": 9.7,
    "steps": 7824,
    "study": "attended",
    "study_src": "auto",
+   "wake": "07:33",
    "workouts": []
   },
   "2026-12-02": {
