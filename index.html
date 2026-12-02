@@ -163,6 +163,7 @@ ul.pts li::before{content:"✦";position:absolute;left:0;color:var(--rose);font-
     <a href="#charts" data-tab="charts">Графики</a>
     <a href="#habits" data-tab="habits">Привычки</a>
     <a href="#workouts" data-tab="workouts">Тренировки</a>
+    <a href="#weight" data-tab="weight">Похудение</a>
     <a href="#reports" data-tab="reports">Отчёты</a>
   </nav>
   <main id="view"></main>
@@ -234,7 +235,7 @@ function demo(){
     var wd=k<5,q=r();
     days[d]={mood:mood,energy:energy,feelings:fe,drivers:dr,note:'',bed:tm(bedMin),wake:tm(wakeMin),sleepH:sh,rested:sh>=7?'выспалась':'не выспалась',
       steps:steps,kcal:Math.round(1560+r()*400),p:Math.round(92+r()*50),f:Math.round(42+r()*26),c:Math.round(150+r()*80),
-      vitamins:r()>.2,study:wd?(q<.5?'done':q<.82?'attended':'missed'):'skip',workouts:w};
+      burn:330+((i*37)%220),weight:(i%3===0?Math.round((72.8-0.5*(34-i)/7+((i*13)%5-2)*0.12)*10)/10:undefined),vitamins:r()>.2,study:wd?(q<.5?'done':q<.82?'attended':'missed'):'skip',workouts:w};
   }
   days[addDays(TODAY,-1)].note='Дедлайн по лабе, но вечером стало легче.';
   return days;
@@ -645,9 +646,76 @@ function viewReports(){
     weekReport(weekStart(TODAY),true)+weekReport(addDays(weekStart(TODAY),-7),false)+monthReport(ly,lm);
 }
 
+/* ---------- WEIGHT ---------- */
+var BODY={h:173,age:20};
+function bmr(w){return 10*w+6.25*BODY.h-5*BODY.age-161}
+function weightDays(){return Object.keys(DATA.days).filter(function(d){return DATA.days[d].weight!=null&&d<=TODAY}).sort()}
+function wAvg(end,n){var a=[];for(var i=0;i<n;i++){var g=G(addDays(end,-i));if(g&&g.weight!=null)a.push(g.weight)}return avg(a)}
+function weightAnalysis(){
+  var wd=weightDays(),r={wd:wd,n:wd.length};
+  if(!wd.length)return r;
+  r.last=G(wd[wd.length-1]).weight;r.lastD=wd[wd.length-1];r.first=G(wd[0]).weight;
+  r.a1=wAvg(TODAY,7);r.a0=wAvg(addDays(TODAY,-7),7);
+  if(r.a1!=null&&r.a0!=null){r.rate=r.a1-r.a0;r.rateKind='неделя к неделе'}
+  else if(wd.length>=2&&daysBetween(wd[0],wd[wd.length-1])>=5){r.rate=(r.last-r.first)/daysBetween(wd[0],wd[wd.length-1])*7;r.rateKind='предварительно'}
+  var ds=dayList(7,TODAY).filter(function(d){var g=G(d);return g&&g.kcal!=null&&g.burn!=null});
+  r.bn=ds.length;
+  if(ds.length>=3){
+    var bw=r.a1!=null?r.a1:r.last,b=bmr(bw);
+    r.bmr=b;r.inT=avg(ds.map(function(d){return G(d).kcal}));r.burnT=avg(ds.map(function(d){return G(d).burn}));
+    r.out=b+r.burnT;r.def=r.out-r.inT;r.expKg=-r.def*7/7700;
+  }
+  return r;
+}
+function daysBetween(a,b){return Math.round((parse(b)-parse(a))/864e5)}
+function weightVerdict(r){
+  if(r.rate==null&&r.def==null)return ['Пока мало данных','Нужно хотя бы два взвешивания с промежутком от 5 дней и записи еды и расхода за несколько дней. Взвешивайся в одно время, лучше утром.'];
+  var t=[],head;
+  if(r.rate!=null){
+    var q=r.rate,pre=r.rateKind==='предварительно'?' (оценка по ранним данным)':'';
+    if(q<=-1.0)head='Худеешь слишком быстро';
+    else if(q<=-0.2)head='Двигаешься правильно';
+    else if(q<0.2)head='Вес стоит на месте';
+    else head='Вес растёт';
+    t.push('Изменение веса: '+(q>0?'+':'−')+f1(Math.abs(q))+' кг в неделю'+pre+'.');
+  } else head='Вес пока не оценить';
+  if(r.def!=null){
+    t.push('Из еды и расхода получается '+(r.def>=0?'дефицит':'профицит')+' около '+f0(Math.abs(r.def))+' ккал в день, это примерно '+f1(Math.abs(r.expKg))+' кг в неделю.');
+    if(r.def<150&&(r.rate==null||r.rate>-0.2))t.push('Дефицит маленький. Чтобы вес пошёл вниз, нужно либо больше шагов и тренировок, либо чуть меньше еды, но не ниже 1650.');
+    else if(r.def>800)t.push('Дефицит большой. Так можно потерять мышцы и сорваться, лучше поднять еду ближе к 1800.');
+    else if(r.def>=300)t.push('Такой дефицит спокойный и устойчивый.');
+    if(r.rate!=null&&r.def>=300&&r.rate>-0.1)t.push('Вес не снижается, хотя по расчёту должен. Частые причины: недоучтённая еда (соусы, масло, перекусы), вода и цикл. Смотри на среднюю за неделю, а не на отдельные дни.');
+  }
+  return [head,t.join(' ')];
+}
+function viewWeight(){
+  var r=weightAnalysis();
+  if(!r.n)return '<section class="card"><h2>Похудение</h2><div class="cap">Вес пока не записан. Напиши боту «вес 72.0», когда взвесишься. Рост 173 см.</div></section>';
+  var vd=weightVerdict(r),ds=dayList(42,TODAY),raw=ds.map(function(d){var g=G(d);return g&&g.weight!=null?g.weight:null}),
+      sm=ds.map(function(d){return wAvg(d,7)});
+  var all=raw.concat(sm).filter(function(x){return x!=null}),mn=Math.floor(Math.min.apply(null,all)-0.5),mx=Math.ceil(Math.max.apply(null,all)+0.5);
+  var h='<section class="card"><h2>Похудение</h2><h3>'+esc(vd[0])+'</h3><div>'+esc(vd[1])+'</div></section>';
+  h+='<section class="card"><h2>Цифры</h2><div class="tiles">'+
+    '<div class="tile"><span class="k">Сейчас</span><span class="v">'+f1(r.last)+'</span><span class="u">кг, '+short(r.lastD)+'</span></div>'+
+    '<div class="tile"><span class="k">Средняя за 7 дней</span><span class="v">'+f1(r.a1)+'</span><span class="u">кг</span></div>'+
+    '<div class="tile"><span class="k">С начала</span><span class="v">'+(r.first-r.last>0?'−':'+')+f1(Math.abs(r.first-r.last))+'</span><span class="u">кг</span></div>'+
+    (r.def!=null?'<div class="tile"><span class="k">Дефицит в день</span><span class="v">'+f0(r.def)+'</span><span class="u">ккал, за 7 дней</span></div>':'')+'</div></section>';
+  h+='<section class="card"><h2>Вес за 6 недель</h2>'+chart({dates:ds,min:mn,max:mx,ticks:[mn,(mn+mx)/2,mx],label:'Вес',series:[{vals:raw,color:'var(--rose2)'},{vals:sm,color:'var(--gold)'}]})+
+    '<div class="cap">Точки: взвешивания. Золотая линия: средняя за 7 дней, по ней и нужно смотреть.</div></section>';
+  if(r.def!=null){
+    h+='<section class="card"><h2>Баланс калорий за 7 дней</h2><div class="tiles">'+
+      '<div class="tile"><span class="k">Обмен в покое</span><span class="v">'+f0(r.bmr)+'</span><span class="u">ккал, по формуле</span></div>'+
+      '<div class="tile"><span class="k">Часы (активность)</span><span class="v">'+f0(r.burnT)+'</span><span class="u">ккал в день</span></div>'+
+      '<div class="tile"><span class="k">Всего тратишь</span><span class="v">'+f0(r.out)+'</span><span class="u">ккал в день</span></div>'+
+      '<div class="tile"><span class="k">Съедаешь</span><span class="v">'+f0(r.inT)+'</span><span class="u">ккал в день</span></div></div>'+
+      '<div class="cap">Часы считают только активные калории, поэтому обмен в покое добавлен по формуле (рост 173 см, возраст принят 20 лет, вес по средней). Это оценка с погрешностью около 10%, а главное доказательство всегда вес. Дней с едой и расходом: '+r.bn+' из 7.</div></section>';
+  }
+  return h;
+}
+
 /* ---------- shell ---------- */
 function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(function(){el.classList.remove('on')},1800)}
-var VIEWS={today:viewToday,calendar:viewCalendar,charts:viewCharts,habits:viewHabits,workouts:viewWorkouts,reports:viewReports};
+var VIEWS={today:viewToday,calendar:viewCalendar,charts:viewCharts,habits:viewHabits,workouts:viewWorkouts,weight:viewWeight,reports:viewReports};
 function render(){
   document.getElementById('view').innerHTML=(VIEWS[tab]||viewToday)();
   Array.prototype.forEach.call(document.querySelectorAll('#tabs a'),function(a){if(a.getAttribute('data-tab')===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});

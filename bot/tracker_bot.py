@@ -19,6 +19,8 @@ import re
 import sys
 import urllib.parse
 import urllib.request
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import report
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Helsinki")
@@ -309,9 +311,18 @@ def main():
 
     now = datetime.datetime.now(TZ)
     today = now.date().isoformat()
-    if state["chat_id"] and now.hour == PROMPT_HOUR and state["last_prompt"] != today:
+    if state["chat_id"] and PROMPT_HOUR <= now.hour <= 23 and state["last_prompt"] != today:
         send(state["chat_id"], "Добрый вечер ♡ Как день? Пришли, что есть, одной строкой:\n\n" + HELP)
         state["last_prompt"] = today
+
+    # отчёты после вечерней анкеты: воскресенье и последний день месяца, в 23:00
+    if state["chat_id"] and now.hour == 23:
+        if now.weekday() == 6 and state.get("last_week") != today:
+            send(state["chat_id"], report.weekly(days, now.date()))
+            state["last_week"] = today
+        if (now.date() + datetime.timedelta(days=1)).day == 1 and state.get("last_month") != today:
+            send(state["chat_id"], report.monthly(days, now.date()))
+            state["last_month"] = today
 
     if state["chat_id"] and OUTBOX.exists():
         for f in sorted(OUTBOX.glob("*.md")):
