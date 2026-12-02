@@ -242,6 +242,7 @@ function demo(){
 }
 var DATA={days:REAL||demo()};
 var KEY='winter-tracker-demo-edits4';if(REAL){var dn=document.getElementById('demoNote');if(dn)dn.style.display='none'}
+try{if(REAL){var pj=JSON.parse(localStorage.getItem('pend')||'null');if(pj&&Date.now()-pj.t<600000){DATA.days[pj.day]=DATA.days[pj.day]||{workouts:[],feelings:[],drivers:[]};for(var pk in pj.f)DATA.days[pj.day][pk]=pj.f[pk]}}}catch(e){}
 try{var saved=REAL?null:localStorage.getItem(KEY);if(saved){var o=JSON.parse(saved);for(var k in o)DATA.days[k]=o[k]}}catch(e){}
 function persist(){try{var o={};o[TODAY]=DATA.days[TODAY];localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 function ensureToday(){if(!DATA.days[TODAY])DATA.days[TODAY]={workouts:[],feelings:[],drivers:[]};var g=DATA.days[TODAY];g.workouts=g.workouts||[];return g}
@@ -360,8 +361,9 @@ function viewToday(){
     ['Сон',t.bed?esc(t.bed)+' – '+esc(t.wake):null],['Расход часов',t.burn!=null?f0(t.burn)+' ккал':null],['Вес',t.weight!=null?f1(t.weight)+' кг':null],
     ['Витамины',t.vitamins==null?null:(t.vitamins?'да':'нет')],['Учёба',t.study?stN[t.study]:null],['Тренировки',ws||null],['Заметка',t.note?esc(t.note):null]]
     .filter(function(r){return r[1]!=null});
+  h+=editorCard(t);
   h+='<section class="card"><h2>Записано за сегодня</h2>'+(rows.length?rows.map(function(r){return '<div class="line"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'}).join(''):'<div class="cap">Пока ничего. Пришли данные боту в Telegram.</div>')+
-    '<div class="cap">Сайт только показывает данные. Всё вносится через бота.</div></section>';
+    '</section>';
   return h;
 }
 function renderWlist(){
@@ -693,6 +695,56 @@ function viewWeight(){
   return h;
 }
 
+/* ---------- запись на сайте через GitHub ---------- */
+var GH={o:'vasek-2007',r:'wintertrackervasya',p:'data/days.json'},pend={},saveT=null;
+function ghTok(){try{return localStorage.getItem('gh-tok')||''}catch(e){return ''}}
+function b64e(t){return btoa(unescape(encodeURIComponent(t)))}
+function b64d(t){return decodeURIComponent(escape(atob(t.replace(/\n/g,''))))}
+function sortKeys(o){if(Array.isArray(o))return o.map(sortKeys);if(o&&typeof o==='object'){var r={};Object.keys(o).sort().forEach(function(k){r[k]=sortKeys(o[k])});return r}return o}
+function edit(field,val){
+  var g=ensureToday();
+  if(field==='feelings'||field==='drivers'){var a=g[field]||[],i=a.indexOf(val);if(i>=0)a.splice(i,1);else a.push(val);g[field]=a;pend[field]=a.slice()}
+  else{var cur=g[field];var v=(field==='mood'||field==='energy')?+val:(field==='vitamins'?val==='1':val);g[field]=(cur===v)?null:v;if(g[field]===null)delete g[field];pend[field]=(g[field]===undefined?null:g[field])}
+  try{localStorage.setItem('pend',JSON.stringify({day:TODAY,f:pend,t:Date.now()}))}catch(e){}
+  if(!ghTok()){toast('Не сохранено: подключи запись внизу страницы');render();return}
+  toast('Сохраняю…');render();clearTimeout(saveT);saveT=setTimeout(ghSave,1200);
+}
+async function ghSave(tries){
+  tries=tries||0;var fields=JSON.parse(JSON.stringify(pend));
+  var base='https://api.github.com/repos/'+GH.o+'/'+GH.r+'/contents/'+GH.p,h={Authorization:'Bearer '+ghTok(),Accept:'application/vnd.github+json'};
+  try{
+    var r=await fetch(base+'?ref=main&t='+Date.now(),{headers:h});
+    if(r.status===401||r.status===403||r.status===404){toast('Ключ не подходит. Проверь подключение внизу страницы');return}
+    var j=await r.json(),doc=JSON.parse(b64d(j.content));doc.days=doc.days||{};
+    var d=doc.days[TODAY]=doc.days[TODAY]||{workouts:[],feelings:[],drivers:[]};
+    Object.keys(fields).forEach(function(k){if(fields[k]===null)delete d[k];else d[k]=fields[k]});
+    doc.updated=new Date().toISOString();
+    var pr=await fetch(base,{method:'PUT',headers:h,body:JSON.stringify({message:'Отметки с сайта',content:b64e(JSON.stringify(sortKeys(doc),null,1)+'\n'),sha:j.sha,branch:'main'})});
+    if(pr.status===409||pr.status===422){if(tries<3)return ghSave(tries+1);toast('Не удалось сохранить, попробуй ещё раз');return}
+    if(!pr.ok){toast('Ошибка сохранения: '+pr.status);return}
+    pend={};toast('Сохранено ♡');
+  }catch(e){toast('Нет связи, не сохранилось')}
+}
+function saveTok(){var v=(document.getElementById('f-tok').value||'').trim();try{localStorage.setItem('gh-tok',v)}catch(e){}toast(v?'Запись подключена ♡':'Ключ удалён');render()}
+function editorCard(t){
+  var b=function(f,v,label,on){return '<button type="button" class="chip" data-ed="'+f+':'+esc(v)+'" aria-pressed="'+on+'">'+esc(label)+'</button>'};
+  var sc=function(f,cur){return '<div class="scale">'+[1,2,3,4,5].map(function(n){return b(f,n,n,cur===n)}).join('')+'</div>'};
+  var h='<section class="card"><h2>Отметить сегодня</h2>'+
+    (REAL?'':'<div class="cap">Сейчас показаны демо-данные, отметки не сохранятся.</div>')+
+    '<fieldset><legend>Учёба</legend><div class="row">'+STUDY.map(function(s){return b('study',s[0],s[1],t.study===s[0])}).join('')+'</div></fieldset>'+
+    '<fieldset><legend>Витамины</legend><div class="row">'+b('vitamins','1','Выпила',t.vitamins===true)+b('vitamins','0','Не пила',t.vitamins===false)+'</div></fieldset>'+
+    '<fieldset><legend>Настроение</legend>'+sc('mood',t.mood)+'</fieldset>'+
+    '<fieldset><legend>Энергия</legend>'+sc('energy',t.energy)+'</fieldset>'+
+    '<fieldset><legend>Что чувствовала</legend><div class="row">'+FEELINGS.map(function(x){return b('feelings',x,x,(t.feelings||[]).indexOf(x)>=0)}).join('')+'</div></fieldset>'+
+    '<fieldset><legend>Что повлияло</legend><div class="row">'+DRIVERS.map(function(x){return b('drivers',x,x,(t.drivers||[]).indexOf(x)>=0)}).join('')+'</div></fieldset>'+
+    '<div class="cap">Повторное нажатие снимает выбор. Цифры, еду и тренировки вносит бот.</div>'+
+    '<details style="margin-top:12px"><summary class="cap" style="cursor:pointer">'+(ghTok()?'Запись подключена. Изменить ключ':'Подключить запись (один раз)')+'</summary>'+
+    '<div class="cap" style="margin:8px 0">GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: Only select repositories → wintertrackervasya. Permissions → Contents: Read and write. Вставь ключ сюда. Он хранится только в этом браузере.</div>'+
+    '<div class="fields"><label class="f">Ключ<input type="password" id="f-tok" autocomplete="off" value="'+esc(ghTok())+'"></label></div>'+
+    '<div class="actions" style="margin-top:8px"><button type="button" class="btn ghost" style="font-size:14px" data-act="tok">Сохранить ключ</button></div></details></section>';
+  return h;
+}
+
 /* ---------- shell ---------- */
 function toast(t){var el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(function(){el.classList.remove('on')},1800)}
 var VIEWS={today:viewToday,calendar:viewCalendar,charts:viewCharts,habits:viewHabits,workouts:viewWorkouts,weight:viewWeight,reports:viewReports};
@@ -704,6 +756,8 @@ function route(){var h=(location.hash||'#today').slice(1);tab=VIEWS[h]?h:'today'
 window.addEventListener('hashchange',route);
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('button');if(!b)return;
+  var ed=b.getAttribute('data-ed');
+  if(ed){var ix=ed.indexOf(':');edit(ed.slice(0,ix),ed.slice(ix+1));return}
   var g=b.getAttribute('data-group');
   if(g){
     var single=['mood','energy','rested','wtype','wfeel','study'].indexOf(g)>=0,was=b.getAttribute('aria-pressed')==='true';
@@ -716,6 +770,7 @@ document.addEventListener('click',function(ev){
     if(!ty||!mi){toast('Выбери тренировку и введи минуты');return}
     ensureToday().workouts.push({type:ty,min:mi,feel:fe||'нормально'});persist();toast('Тренировка добавлена ♡');renderWlist();
   } else if(a==='delw'){ensureToday().workouts.splice(+b.getAttribute('data-i'),1);persist();renderWlist()}
+  else if(a==='tok')saveTok();
   else if(a==='prev'){calM.m--;if(calM.m<0){calM.m=11;calM.y--}render()}
   else if(a==='next'){calM.m++;if(calM.m>11){calM.m=0;calM.y++}render()}
   else if(a==='pick'){selDay=b.getAttribute('data-d');render()}

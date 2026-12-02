@@ -28,6 +28,6 @@ jobs:
           git add -A
           if ! git diff --cached --quiet; then
             git commit -m "Данные трекера"
-            git pull --rebase
+            git pull --rebase -X theirs
             git push
           fi

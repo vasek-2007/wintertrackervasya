@@ -61,6 +61,9 @@ FEELINGS = ["спокойно", "радостно", "вдохновение", "�
 DRIVERS = ["учёба", "люди", "сон", "погода", "гормоны", "ничего особенного"]
 
 
+STUDY_OPT = [("done", "сделала всё"), ("attended", "сходила на пары"), ("missed", "не успела"), ("skip", "сегодня не нужно")]
+
+
 def kb(day, d):
     """Клавиатуры опроса с отметками выбранного. Возвращает {kind: reply_markup}."""
     iso = day.isoformat()
@@ -79,13 +82,17 @@ def kb(day, d):
         "e": {"inline_keyboard": scale("e", d.get("energy"))},
         "f": {"inline_keyboard": chips("f", FEELINGS, d.get("feelings"))},
         "d": {"inline_keyboard": chips("d", DRIVERS, d.get("drivers"))},
+        "s": {"inline_keyboard": [[{"text": ("✓ " if d.get("study") == k else "") + t, "callback_data": f"s:{iso}:{i}"}] for i, (k, t) in enumerate(STUDY_OPT)]},
+        "v": {"inline_keyboard": [[{"text": ("✓ " if d.get("vitamins") is True else "") + "выпила", "callback_data": f"v:{iso}:1"},
+                                   {"text": ("✓ " if d.get("vitamins") is False else "") + "не пила", "callback_data": f"v:{iso}:0"}]]},
     }
 
 
 def send_survey(chat_id, day, days):
     k = kb(day, days.get(day.isoformat()))
     for kind, text in (("m", "Настроение сегодня: 1 тяжело, 5 отлично"), ("e", "Энергия: 1 нет сил, 5 полно сил"),
-                       ("f", "Что чувствовала? Можно несколько"), ("d", "Что повлияло? Можно несколько")):
+                       ("f", "Что чувствовала? Можно несколько"), ("d", "Что повлияло? Можно несколько"),
+                       ("s", "Учёба сегодня"), ("v", "Витамины")):
         api("sendMessage", chat_id=chat_id, text=text, reply_markup=json.dumps(k[kind]))
 
 
@@ -97,6 +104,10 @@ def handle_callback(cb, days, chat_id):
         d["mood"] = int(val)
     elif kind == "e":
         d["energy"] = int(val)
+    elif kind == "s":
+        d["study"] = STUDY_OPT[int(val)][0]
+    elif kind == "v":
+        d["vitamins"] = val == "1"
     else:
         key, items = ("feelings", FEELINGS) if kind == "f" else ("drivers", DRIVERS)
         name = items[int(val)]
@@ -392,6 +403,11 @@ def main():
             state["last_month"] = today
 
     if state["chat_id"] and OUTBOX.exists():
+        for f in sorted(OUTBOX.glob("*.survey")):
+            send(state["chat_id"], "Тестовый опрос ♡ Нажимай кнопки, цифры пришли потом строкой, пример: /help")
+            send_survey(state["chat_id"], now.date(), days)
+            (OUTBOX / "sent").mkdir(exist_ok=True)
+            f.rename(OUTBOX / "sent" / f.name)
         for f in sorted(OUTBOX.glob("*.md")):
             send(state["chat_id"], f.read_text(encoding="utf-8"))
             (OUTBOX / "sent").mkdir(exist_ok=True)
