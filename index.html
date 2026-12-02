@@ -180,7 +180,7 @@ try{var xr=new XMLHttpRequest();xr.open('GET','data/days.json?'+Date.now(),false
   TODAY=hn.getFullYear()+'-'+('0'+(hn.getMonth()+1)).slice(-2)+'-'+('0'+hn.getDate()).slice(-2)}}}catch(e){}
 var GOAL={kcal:1800,kcalTol:150,p:130,f:55,c:195,steps:8000,sleep:7,strength:3};
 /* only the habits we agreed on */
-var HROWS=[['vit','Витамины','Витамины','of'],['study','Учёба','Учёба','of'],['sleep','Сон 7 ч+','Сон','of'],['food','Питание ±150','Питание','of'],['train','Тренировка','Тренировка','count'],['steps','Шаги 8000+','Шаги','count']];
+var HROWS=[['vit','Витамины','Витамины','of'],['study','Учёба','Учёба','of'],['sleep','Сон 7 ч+','Сон','of'],['food','Питание записано','Питание','of'],['train','Тренировка','Тренировка','count'],['steps','Шаги 8000+','Шаги','count']];
 var FEELINGS=['спокойно','радостно','вдохновение','нормально','тревожно','много переживала','раздражение','грусть','одиночество','апатия','устала'];
 var DRIVERS=['учёба','люди','сон','погода','гормоны','ничего особенного'];
 var STRENGTH={'ноги+ягодицы':['ноги','ягодицы'],'спина+грудь':['спина','грудь'],'фулбади':['ноги','ягодицы','спина','руки']};
@@ -260,7 +260,7 @@ function hstate(g,key){
   if(key==='vit')return g.vitamins?'on':(g.mood!=null||g.sleepH!=null||g.study?'empty':null);
   if(key==='study'){var s=g.study;if(!s)return null;return s==='done'?'on':s==='attended'?'half':s==='skip'?'na':'empty'}
   if(key==='sleep'){if(g.sleepH==null)return null;return g.sleepH>=GOAL.sleep?'on':'empty'}
-  if(key==='food'){if(g.kcal==null)return null;return Math.abs(g.kcal-GOAL.kcal)<=GOAL.kcalTol?'on':'empty'}
+  if(key==='food'){return g.kcal!=null?'on':null}
   if(key==='train'){return sessions(g).length?'on':'empty'}
   if(key==='steps'){if(g.steps==null)return null;return g.steps>=GOAL.steps?'on':'empty'}
   return null;
@@ -450,8 +450,6 @@ function viewCharts(){
     '<div class="legend"><span><i style="background:var(--gold)"></i>настроение</span><span><i style="background:var(--rose)"></i>энергия</span></div></section>';
   h+='<section class="card"><h2>Сон, часов</h2>'+chart({type:'bar',dates:ds,min:0,max:10,ticks:[0,5,10],goal:GOAL.sleep,label:'Сон за 21 день',series:[{vals:get('sleepH').map(function(v){return v==null?null:Math.round(v*10)/10})}]})+'<div class="cap">Золотым отмечены ночи, когда цель выполнена.</div></section>';
   h+='<section class="card"><h2>Шаги</h2>'+chart({type:'bar',dates:ds,min:0,max:14000,ticks:[0,7000,14000],goal:GOAL.steps,label:'Шаги за 21 день',series:[{vals:get('steps')}]})+'<div class="cap">Цель 8000 нужна в дни, когда куда-то выходишь.</div></section>';
-  h+='<section class="card"><h2>Калории</h2>'+chart({type:'bar',dates:ds,min:0,max:2400,ticks:[0,1200,2400],band:[GOAL.kcal-GOAL.kcalTol,GOAL.kcal+GOAL.kcalTol],mid:GOAL.kcal,
-      met:function(v){return Math.abs(v-GOAL.kcal)<=GOAL.kcalTol},label:'Калории за 21 день',series:[{vals:get('kcal')}]})+'<div class="cap">Золотым отмечены дни в пределах 1800 ± 150 ккал.</div></section>';
   h+='<section class="card"><h2>Что влияет на настроение</h2><div class="cap" style="margin:-6px 0 16px">Средняя оценка настроения в дни с этим и без. Это наблюдение за твоими днями, а не доказательство причины.</div>'+
     compare('Сколько ты спала','спала 7 ч и больше','спала меньше 7 ч',function(g){return g.sleepH>=GOAL.sleep},function(g){return g.sleepH!=null})+
     compare('Была ли тренировка','была тренировка','не было',function(g){return sessions(g).length>0},function(){return true})+
@@ -670,9 +668,26 @@ function weightVerdict(r){
   }
   return [head,t.join(' ')];
 }
+function foodCard(){
+  var ds=dayList(21,TODAY),get=function(k){return ds.map(function(d){var g=G(d);return g&&g[k]!=null?g[k]:null})};
+  var w7=dayList(7,TODAY).map(G).filter(function(g){return g&&g.kcal!=null});
+  var h='<section class="card"><h2>Калорийность</h2>'+chart({type:'bar',dates:ds,min:0,max:2400,ticks:[0,1200,2400],band:[GOAL.kcal-GOAL.kcalTol,GOAL.kcal+GOAL.kcalTol],mid:GOAL.kcal,
+    met:function(v){return Math.abs(v-GOAL.kcal)<=GOAL.kcalTol},label:'Калории за 21 день',series:[{vals:get('kcal')}]})+
+    '<div class="cap">Золотым отмечены дни в пределах 1800 ± 150 ккал. В привычках питание считается просто по факту записи.</div></section>';
+  var ink=w7.length?avg(w7.map(function(g){return g.kcal})):null,hit=w7.filter(function(g){return Math.abs(g.kcal-GOAL.kcal)<=GOAL.kcalTol}).length;
+  var mac=[['Белки','p',GOAL.p],['Жиры','f',GOAL.f],['Углеводы','c',GOAL.c]].map(function(m){
+    var v=avg(w7.filter(function(g){return g[m[1]]!=null}).map(function(g){return g[m[1]]}));
+    return '<div><span><b>'+m[0]+'</b> '+f0(v)+' / '+m[2]+' г</span>'+progress(v,m[2])+'</div>'}).join('');
+  h+='<section class="card"><h2>КБЖУ за 7 дней</h2><div class="tiles">'+
+    '<div class="tile"><span class="k">Калории в среднем</span><span class="v">'+f0(ink)+'</span><span class="u">цель '+f0(GOAL.kcal)+' ± '+GOAL.kcalTol+'</span></div>'+
+    '<div class="tile"><span class="k">Дней в цели</span><span class="v">'+hit+' из '+w7.length+'</span><span class="u">по калориям</span></div></div>'+
+    '<div class="macros">'+mac+'</div><div class="cap">Среднее за дни с записью. Цель: Б '+GOAL.p+' / Ж '+GOAL.f+' / У '+GOAL.c+' г.</div></section>';
+  return h;
+}
+
 function viewWeight(){
   var r=weightAnalysis();
-  if(!r.n)return '<section class="card"><h2>Похудение</h2><div class="cap">Вес пока не записан. Напиши боту «вес 72.0», когда взвесишься. Рост 173 см, последний замер InBody: 74,6 кг.</div></section>';
+  if(!r.n)return '<section class="card"><h2>Похудение</h2><div class="cap">Вес пока не записан. Напиши боту «вес 72.0», когда взвесишься. Рост 173 см, последний замер InBody: 74,6 кг.</div></section>'+foodCard();
   var vd=weightVerdict(r),ds=dayList(42,TODAY),raw=ds.map(function(d){var g=G(d);return g&&g.weight!=null?g.weight:null}),
       sm=ds.map(function(d){return wAvg(d,7)});
   var all=raw.concat(sm).filter(function(x){return x!=null}),mn=Math.floor(Math.min.apply(null,all)-0.5),mx=Math.ceil(Math.max.apply(null,all)+0.5);
@@ -692,6 +707,7 @@ function viewWeight(){
       '<div class="tile"><span class="k">Съедаешь</span><span class="v">'+f0(r.inT)+'</span><span class="u">ккал в день</span></div></div>'+
       '<div class="cap">Часы считают только активные калории, поэтому обмен в покое добавлен по формуле (по замеру InBody 1444 ккал при 74,6 кг, поправка на текущий вес). Это оценка с погрешностью около 10%, а главное доказательство всегда вес. Дней с едой и расходом: '+r.bn+' из 7.</div></section>';
   }
+  h+=foodCard();
   return h;
 }
 
