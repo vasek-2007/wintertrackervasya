@@ -20,7 +20,7 @@ jobs:
       - name: Забрать сообщения и обновить данные
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-        run: python3 bot/tracker_bot.py
+        run: python3 -B bot/tracker_bot.py
       - name: Сохранить изменения
         run: |
           git config user.name "tracker-bot"
