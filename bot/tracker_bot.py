@@ -277,6 +277,7 @@ def main():
     state = load(STATE_F, {"offset": 0, "chat_id": None, "last_prompt": "", "seen": []})
     days_doc = load(DAYS_F, {"days": {}})
     days = days_doc["days"]
+    before = json.dumps(days, sort_keys=True)
 
     for u in api("getUpdates", offset=state["offset"], timeout=0, allowed_updates=json.dumps(["message"])):
         uid = u["update_id"]
@@ -333,8 +334,9 @@ def main():
             (OUTBOX / "sent").mkdir(exist_ok=True)
             f.rename(OUTBOX / "sent" / f.name)
 
-    days_doc["updated"] = now.isoformat(timespec="seconds")
-    save(DAYS_F, days_doc)
+    if json.dumps(days, sort_keys=True) != before:
+        days_doc["updated"] = now.isoformat(timespec="seconds")
+        save(DAYS_F, days_doc)
     save(STATE_F, state)
 
 
