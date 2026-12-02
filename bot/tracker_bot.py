@@ -184,6 +184,15 @@ def parse(text, default_day):
             except ValueError:
                 pass
         t = t[m.end():]
+    # подпись вида «еда 30.11» или «тренировка 23.11»: это дата, а не значение
+    dm = re.search(r"(?:еда|скрин|тренировка|фатсекрет|фэтсикрет)\s+(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?(?!\d)", t)
+    if dm:
+        try:
+            yr = int(dm.group(3)) + (2000 if dm.group(3) and int(dm.group(3)) < 100 else 0) if dm.group(3) else default_day.year
+            day = datetime.date(yr, int(dm.group(2)), int(dm.group(1)))
+            t = t[:dm.start(1)] + t[dm.end():]
+        except ValueError:
+            pass
     # свободные поля идут после маркеров; цифры ищем только до них
     cut = len(t)
     notes = {}
