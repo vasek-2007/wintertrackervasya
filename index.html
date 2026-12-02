@@ -190,8 +190,8 @@ var CODE={'ноги+ягодицы':'Н','спина+грудь':'С','фулб�
 var GROUPS=['ноги','ягодицы','спина','грудь','руки','плечи','пресс'],OTHER_MUSC={'пилатес':['пресс']};
 function musclesOf(w){var m=(STRENGTH[w.type]||OTHER_MUSC[w.type]||[]).slice();(w.muscles||[]).forEach(function(x){if(m.indexOf(x)<0)m.push(x)});return m}
 var WFEEL=['легко','нормально','тяжело'];
-var STUDY=[['done','сделала всё'],['attended','сходила на пары'],['missed','не успела'],['skip','сегодня не нужно']];
-var STUDY_LABEL={done:'сделала всё',attended:'сходила на пары',missed:'не успела',skip:'не нужно'};
+var STUDY=[['attended','Была'],['missed','Нет'],['skip','Не надо']];
+var STUDY_LABEL={done:'была',attended:'была',missed:'нет',skip:'не надо'};
 var MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 var MONTHS_G=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 var DOW=['пн','вт','ср','чт','пт','сб','вс'];
@@ -260,7 +260,7 @@ var tab='today', calM={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1}, selDay=addDay
 function hstate(g,key){
   if(!g)return null;
   if(key==='vit')return g.vitamins?'on':(g.mood!=null||g.sleepH!=null||g.study?'empty':null);
-  if(key==='study'){var s=g.study;if(!s)return null;return s==='done'?'on':s==='attended'?'half':s==='skip'?'na':'empty'}
+  if(key==='study'){var s=g.study;if(!s)return null;return (s==='done'||s==='attended')?'on':s==='skip'?'na':'empty'}
   if(key==='sleep'){if(g.sleepH==null)return null;return g.sleepH>=GOAL.sleep?'on':'empty'}
   if(key==='food'){return g.kcal!=null?'on':null}
   if(key==='train'){return sessions(g).length?'on':'empty'}
@@ -356,7 +356,7 @@ function viewToday(){
     '<div class="tile"><span class="k">Сон</span><span class="v">'+(t.sleepH==null?'—':f1(t.sleepH))+'</span><span class="u">часов, цель '+GOAL.sleep+'</span>'+progress(t.sleepH,GOAL.sleep)+'</div>'+
     '</div><div class="macros">'+
     [['Белки',t.p,GOAL.p],['Жиры',t.f,GOAL.f],['Углеводы',t.c,GOAL.c]].map(function(m){return '<div><span><b>'+m[0]+'</b> '+f0(m[1])+' / '+m[2]+' г</span>'+progress(m[1],m[2])+'</div>'}).join('')+'</div></section>';
-  var stN={done:'сделала всё',attended:'сходила на пары',missed:'не успела',skip:'сегодня не нужно'};
+  var stN={done:'была',attended:'была',missed:'нет',skip:'не надо'};
   var ws=sessions(t).map(function(x){return esc(x.type)+', '+x.min+' мин, '+esc(x.feel)}).join('<br>');
   var rows=[['Настроение',t.mood!=null?t.mood+' из 5':null],['Энергия',t.energy!=null?t.energy+' из 5':null],
     ['Что чувствовала',(t.feelings||[]).length?esc(t.feelings.join(', ')):null],['Что повлияло',(t.drivers||[]).length?esc(t.drivers.join(', ')):null],
@@ -477,7 +477,7 @@ function monthSummary(key,y,m){
   if(!ds.length)return 'В этом месяце пока нет отметок.';
   var t=tally(key,ds);
   if(key==='study'){var c={done:0,attended:0,missed:0,skip:0};ds.forEach(function(s){var v=G(s).study;if(c[v]!==undefined)c[v]++});
-    return 'Сделала '+c.done+', сходила на пары '+c.attended+', не успела '+c.missed+', не нужно '+c.skip+'. Засчитано '+(c.done+c.attended)+' из '+t.n+' нужных дней.'}
+    return 'Была '+(c.done+c.attended)+', нет '+c.missed+', не надо '+c.skip+'. Засчитано '+(c.done+c.attended)+' из '+t.n+' нужных дней.'}
   if(key==='train'){var st=0;ds.forEach(function(s){st+=strengthOf(G(s)).length});return 'Дней с тренировкой: '+t.c+', из них силовых тренировок: '+st+'. Норма: 3 силовых в неделю, остальное без счёта.'}
   if(key==='steps')return 'Дней с 8000+ шагов: '+t.c+' из '+t.n+'. Цель нужна только в дни, когда выходишь из дома.';
   return 'Выполнено '+t.c+' из '+t.n+' '+plural(t.n,'дня','дней','дней')+'.';
@@ -491,14 +491,14 @@ function viewHabits(){
       return st==='na'?'<td class="na">–</td>':st==='half'?'<td class="hf">◐</td>':st==='on'?'<td class="ok">✓</td>':'<td class="no">·</td>'}).join('')+
       '<td class="cnt">'+(r[3]==='of'?t.c+' из '+t.n:t.c+' дн.')+'</td></tr>';
   });
-  h+='</tbody></table></div><div class="cap">◐ значит «сходила на пары». Прочерк у учёбы: в этот день она не нужна, такой день не считается. Тренировки и шаги считаются числом дней, без нормы.</div></section>';
+  h+='</tbody></table></div><div class="cap">Прочерк у учёбы: в этот день она не нужна, такой день не считается. Тренировки и шаги считаются числом дней, без нормы.</div></section>';
   h+='<section class="card"><h2>Все привычки за месяц</h2>'+calHead(y,m)+monthGrid(y,m,cellAll,false)+
     '<div class="legend"><span>Число в кольце: сколько привычек выполнено в этот день. Золотое кольцо: все.</span></div>'+
     '<div class="cap">Считаются витамины, учёба (в нужные дни), сон и питание. Тренировки и шаги смотри в своих календарях.</div></section>';
   h+='<section class="card"><h2>Привычка по дням</h2><div class="sel" role="group" aria-label="Привычка">'+HROWS.map(function(r){return '<button type="button" class="chip" data-act="key" data-key="'+r[0]+'" aria-pressed="'+(r[0]===habKey)+'">'+r[2]+'</button>'}).join('')+'</div>'+
     calHead(y,m)+monthGrid(y,m,habKey==='train'?cellTrain:cellHabit(habKey),false)+
     '<div class="legend"><span><i style="background:#c4506f"></i>'+(habKey==='study'?'сделала':'выполнено')+'</span>'+
-    (habKey==='study'?'<span><i style="background:linear-gradient(90deg,#c4506f 50%,transparent 50%)"></i>сходила на пары</span><span><i style="border-style:dashed"></i>не нужно</span><span><i></i>не успела</span>':'<span><i></i>нет</span>')+
+    (habKey==='study'?'<span><i style="border-style:dashed"></i>не надо</span><span><i></i>нет</span>':'<span><i></i>нет</span>')+
     (habKey==='train'?'<span>Н ноги+ягодицы · С спина+грудь · Ф фулбади · Т танцы · П пилатес · А акробатика</span>':'')+'</div>'+
     '<div class="summary">'+monthSummary(habKey,y,m)+'</div></section>';
   var d21=dayList(21,addDays(TODAY,-1));
@@ -543,7 +543,7 @@ function agg(ds){
   A.kcal=avg(col(function(g){return g.kcal}));A.kcalN=gs.filter(function(g){return g.kcal!=null}).length;A.kcalOk=gs.filter(function(g){return g.kcal!=null&&Math.abs(g.kcal-GOAL.kcal)<=GOAL.kcalTol}).length;
   A.prot=avg(col(function(g){return g.p}));
   A.vit=gs.filter(function(g){return g.vitamins}).length;
-  A.sd=gs.filter(function(g){return g.study==='done'}).length;A.sa=gs.filter(function(g){return g.study==='attended'}).length;A.sm=gs.filter(function(g){return g.study==='missed'}).length;A.sNeed=A.sd+A.sa+A.sm;
+  A.sd=0;A.sa=gs.filter(function(g){return g.study==='attended'||g.study==='done'}).length;A.sm=gs.filter(function(g){return g.study==='missed'}).length;A.sNeed=A.sd+A.sa+A.sm;
   A.str=0;A.oth=0;A.cov={};GROUPS.forEach(function(x){A.cov[x]=0});
   gs.forEach(function(g){strengthOf(g).forEach(function(){A.str++});sessions(g).forEach(function(w){musclesOf(w).forEach(function(x){A.cov[x]++});if(!STRENGTH[w.type])A.oth++})});
   var run=0;A.lowRun=0;ds.forEach(function(d){var g=G(d);if(g&&g.mood!=null&&g.mood<=2){run++;if(run>A.lowRun)A.lowRun=run}else run=0});
@@ -564,7 +564,6 @@ function observations(A,minN){
   c=cmpMood(A.gs,function(g){return g.steps>=GOAL.steps},function(g){return g.steps!=null},minN);
   if(c&&Math.abs(c.d)>=.5)o.push('В дни с 8000+ шагов настроение '+f1(c.ay)+', при меньшем числе шагов '+f1(c.an)+'.');
   if(A.feel.length)o.push('Чаще всего ты отмечала: '+A.feel.map(function(f){return f.k+' ('+f.n+')'}).join(', ')+'.');
-  if(A.sNeed&&A.sa>A.sd)o.push('Из '+A.sNeed+' нужных учебных '+plural(A.sNeed,'дня','дней','дней')+' в '+A.sa+' ты только сходила на пары, а задания не сделала.');
   return o;
 }
 function advice(A,ctx){
@@ -583,7 +582,6 @@ function advice(A,ctx){
     else if(A.kcal<GOAL.kcal-GOAL.kcalTol)a.push('Калории чаще ниже цели: в среднем '+f0(A.kcal)+'. Слишком мало еды тоже снижает энергию и настроение, добавь плотный перекус.');
     else a.push('Среднее по калориям в цели ('+f0(A.kcal)+'), но день ото дня сильно скачет. Попробуй выровнять завтрак и обед.');
   }
-  if(A.sNeed&&A.sa>A.sd)a.push('После пар заложи 30–40 минут на задания, пока ты ещё в учебном режиме. Тогда «сходила» превратится в «сделала».');
   if(A.lowRun>=3)a.push('Было '+A.lowRun+' дня подряд с настроением 1–2. Если такие стретчи повторяются или тянутся, поговори с близким человеком или специалистом, а не держи это в одиночку.');
   if(!a.length)a.push('Всё держится в норме, ничего менять не нужно. Просто продолжай.');
   return a.slice(0,3);
@@ -595,7 +593,7 @@ function tilesFor(A,P,tgt){
     '<div class="tile"><span class="k">Сон</span><span class="v">'+f1(A.sleep)+'</span><span class="u">ч, '+A.nights7+' из '+A.sleepN+' ночей от 7</span></div>'+
     '<div class="tile"><span class="k">Шаги</span><span class="v">'+f0(A.steps)+'</span><span class="u">'+A.steps8+' дн. с 8000+</span></div>'+
     '<div class="tile"><span class="k">Питание</span><span class="v">'+A.kcalOk+' из '+A.kcalN+'</span><span class="u">дней в 1800 ± 150</span></div>'+
-    '<div class="tile"><span class="k">Учёба</span><span class="v">'+(A.sNeed?(A.sd+A.sa)+' из '+A.sNeed:'—')+'</span><span class="u">'+A.sd+' сделала, '+A.sa+' сходила</span></div>'+
+    '<div class="tile"><span class="k">Учёба</span><span class="v">'+(A.sNeed?(A.sd+A.sa)+' из '+A.sNeed:'—')+'</span><span class="u">'+A.sa+' была, '+A.sm+' нет</span></div>'+
     '<div class="tile"><span class="k">Силовые</span><span class="v">'+A.str+(tgt?' из '+tgt:'')+'</span><span class="u">'+A.oth+' других тренировок</span></div></div>';
 }
 function list(items){return '<ul class="pts">'+items.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'}
@@ -744,7 +742,7 @@ function sortKeys(o){if(Array.isArray(o))return o.map(sortKeys);if(o&&typeof o==
 function edit(field,val){
   var g=ensureToday();
   if(field==='feelings'||field==='drivers'){var a=g[field]||[],i=a.indexOf(val);if(i>=0)a.splice(i,1);else a.push(val);g[field]=a;pend[field]=a.slice()}
-  else{var cur=g[field];var v=(field==='mood'||field==='energy')?+val:(field==='vitamins'?val==='1':val);g[field]=(cur===v)?null:v;if(g[field]===null)delete g[field];pend[field]=(g[field]===undefined?null:g[field])}
+  else{var cur=g[field];var v=(field==='mood'||field==='energy')?+val:(field==='vitamins'?val==='1':val);g[field]=(cur===v)?null:v;if(g[field]===null)delete g[field];pend[field]=(g[field]===undefined?null:g[field]);if(field==='study'){delete g.study_src;pend.study_src=null}}
   try{localStorage.setItem('pend',JSON.stringify({day:TODAY,f:pend,t:Date.now()}))}catch(e){}
   if(!ghTok()){toast('Не сохранено: подключи запись внизу страницы');render();return}
   toast('Сохраняю…');render();clearTimeout(saveT);saveT=setTimeout(ghSave,1200);

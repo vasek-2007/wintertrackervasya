@@ -42,7 +42,7 @@ TYPES = {
     "пилатес": "пилатес",
     "акробатика": "акробатика",
 }
-STUDY = {"сделала": "done", "сходила": "attended", "не успела": "missed", "не нужно": "skip", "пропустила": "missed"}
+STUDY = {"была": "attended", "сходила": "attended", "сделала": "attended", "нет": "missed", "не успела": "missed", "пропустила": "missed", "не надо": "skip", "не нужно": "skip"}
 
 HELP = (
     "Присылай скриншоты: Mi Fitness (дневной вид: шаги, калории, сон), FatSecret (итог дня), экран тренировки с подписью "
@@ -57,7 +57,7 @@ FEELINGS = ["спокойно", "радостно", "вдохновение", "�
 DRIVERS = ["учёба", "люди", "сон", "погода", "гормоны", "ничего особенного"]
 
 
-STUDY_OPT = [("done", "сделала всё"), ("attended", "сходила на пары"), ("missed", "не успела"), ("skip", "сегодня не нужно")]
+STUDY_OPT = [("attended", "была"), ("missed", "нет"), ("skip", "не надо")]
 
 
 def kb(day, d):
@@ -102,6 +102,7 @@ def handle_callback(cb, days, chat_id):
         d["energy"] = int(val)
     elif kind == "s":
         d["study"] = STUDY_OPT[int(val)][0]
+        d.pop("study_src", None)
     elif kind == "v":
         d["vitamins"] = val == "1"
     else:
@@ -247,7 +248,7 @@ def parse(text, default_day):
     mm = re.search(r"витамин\w*\s*(да|нет|\+|-)", main)
     if mm:
         take("vitamins", mm.group(1) in ("да", "+"))
-    mm = re.search(r"учеба\s*(сделала|сходила|не успела|не нужно|пропустила)", main)
+    mm = re.search(r"учеба\s*(не надо|не нужно|не успела|пропустила|сходила|сделала|была|нет)", main)
     if mm:
         take("study", STUDY[mm.group(1)])
     works = []
@@ -271,6 +272,46 @@ def parse(text, default_day):
     return day, f, got
 
 
+STUDY_URL = "https://raw.githubusercontent.com/vasek-2007/study-tracker/main/index.html"
+
+
+def sync_study(days, today):
+    """Берёт посещаемость из трекера учёбы и ставит отметку учёбы за дни, где её не ставили руками."""
+    try:
+        with urllib.request.urlopen(STUDY_URL, timeout=30) as r:
+            html = r.read().decode("utf-8")
+        st = json.loads(re.search(r'<script type="application/json" id="state">(.*?)</script>', html, re.S).group(1))
+        lessons = st.get("lessons", [])
+    except Exception as e:
+        print("study sync:", e)
+        return
+    by = {}
+    for l in lessons:
+        by.setdefault(l.get("date"), []).append(l.get("status") or "")
+    for iso, sts in by.items():
+        try:
+            d = datetime.date.fromisoformat(iso)
+        except Exception:
+            continue
+        if d > today or (today - d).days > 21:
+            continue
+        if "went" in sts:
+            val = "attended"
+        elif "missed" in sts:
+            val = "missed"
+        elif "sick" in sts and all(x in ("sick", "") for x in sts) and "" not in sts:
+            val = "skip"
+        else:
+            continue
+        cur = days.get(iso, {})
+        if cur.get("study") and cur.get("study_src") != "auto":
+            continue  # поставлено руками
+        if cur.get("study") == val and cur.get("study_src") == "auto":
+            continue
+        g = days.setdefault(iso, {"workouts": [], "feelings": [], "drivers": []})
+        g["study"], g["study_src"] = val, "auto"
+
+
 def merge(days, day, f):
     d = days.setdefault(day.isoformat(), {"workouts": [], "feelings": [], "drivers": []})
     for k, v in f.items():
@@ -281,6 +322,8 @@ def merge(days, day, f):
                     d.setdefault("workouts", []).append(w)
         else:
             d[k] = v
+            if k == "study":
+                d.pop("study_src", None)
     return d
 
 
@@ -309,7 +352,7 @@ def summary(day, d):
     if "vitamins" in d:
         out.append("витамины " + ("да" if d["vitamins"] else "нет"))
     if d.get("study"):
-        out.append("учёба: " + {v: k for k, v in STUDY.items() if k != "пропустила"}[d["study"]])
+        out.append("учёба: " + {"attended": "была", "missed": "нет", "skip": "не надо", "done": "была"}[d["study"]])
     for w in d.get("workouts", []):
         out.append(f"{w['type']} {w['min']} мин")
     return f"Записала за {day.strftime('%d.%m')}: " + ", ".join(out)
@@ -392,6 +435,7 @@ def main():
 
     now = datetime.datetime.now(TZ)
     today = now.date().isoformat()
+    sync_study(days, now.date() + datetime.timedelta(days=1) if now.hour >= DAY_ROLLS_AT else now.date())
     if state["chat_id"] and PROMPT_HOUR <= now.hour <= 23 and state["last_prompt"] != today:
         send(state["chat_id"], "Добрый вечер ♡ Пришли скрины за сегодня: Mi Fitness и FatSecret (и тренировку, если была). Отметки дня на сайте.")
         state["last_prompt"] = today

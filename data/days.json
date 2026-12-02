@@ -33,6 +33,8 @@
    "kcal": 1326,
    "p": 76,
    "steps": 4689,
+   "study": "attended",
+   "study_src": "auto",
    "workouts": []
   },
   "2026-12-01": {
@@ -44,6 +46,8 @@
    "kcal": 1853,
    "p": 83,
    "steps": 7824,
+   "study": "attended",
+   "study_src": "auto",
    "workouts": []
   },
   "2026-12-02": {
@@ -66,6 +70,7 @@
    "sleepH": 9.57,
    "steps": 580,
    "study": "missed",
+   "study_src": "auto",
    "vitamins": true,
    "wake": "10:03",
    "workouts": []
