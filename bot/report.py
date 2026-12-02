@@ -10,6 +10,17 @@ def avg(a):
     return sum(a) / len(a) if a else None
 
 
+GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+
+
+def target(d):
+    """Первое число следующего месяца; если до него меньше недели, то месяцем позже."""
+    t = (d.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
+    if (t - d).days < 7:
+        t = (t + datetime.timedelta(days=32)).replace(day=1)
+    return t
+
+
 def f1(x):
     return "—" if x is None else f"{x:.1f}".replace(".", ",")
 
@@ -105,10 +116,12 @@ def report(days, start, end, title, monthly=False):
         w = wa1 or avg([x.get("weight") for x in g.values()])
         dfc = bmr(w) + avg([x["burn"] for x in both]) - avg([x["kcal"] for x in both])
         L.append(f"Баланс: расход ≈ {round(bmr(w) + avg([x['burn'] for x in both]))}, еда ≈ {round(avg([x['kcal'] for x in both]))}, {'дефицит' if dfc >= 0 else 'профицит'} ≈ {abs(round(dfc))} ккал в день (оценка).")
-        left = (datetime.date(2027, 1, 1) - end).days
+        tg = target(end)
+        left = (tg - end).days
+        tgs = f"1 {GEN[tg.month - 1]}"
         if left > 0:
             kg = dfc * left / 7700
-            L.append(f"Прогноз до 1 января ({left} дн.) при таком дефиците: {'минус' if kg >= 0 else 'плюс'} {f1(abs(kg))} кг, это около {f1(w - kg)} кг к 1 января.")
+            L.append(f"Прогноз до {tgs} ({left} дн.) при таком дефиците: {'минус' if kg >= 0 else 'плюс'} {f1(abs(kg))} кг, это около {f1(w - kg)} кг к {tgs}.")
             if wa1 is not None and wa0 is not None:
                 tr = (wa1 - wa0) * left / 7
                 L.append(f"По фактическому темпу веса: {'минус' if tr <= 0 else 'плюс'} {f1(abs(tr))} кг, около {f1(wa1 + tr)} кг.")
