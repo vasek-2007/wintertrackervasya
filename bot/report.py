@@ -105,6 +105,13 @@ def report(days, start, end, title, monthly=False):
         w = wa1 or avg([x.get("weight") for x in g.values()])
         dfc = bmr(w) + avg([x["burn"] for x in both]) - avg([x["kcal"] for x in both])
         L.append(f"Баланс: расход ≈ {round(bmr(w) + avg([x['burn'] for x in both]))}, еда ≈ {round(avg([x['kcal'] for x in both]))}, {'дефицит' if dfc >= 0 else 'профицит'} ≈ {abs(round(dfc))} ккал в день (оценка).")
+        left = (datetime.date(2027, 1, 1) - end).days
+        if left > 0:
+            kg = dfc * left / 7700
+            L.append(f"Прогноз до 1 января ({left} дн.) при таком дефиците: {'минус' if kg >= 0 else 'плюс'} {f1(abs(kg))} кг, это около {f1(w - kg)} кг к 1 января.")
+            if wa1 is not None and wa0 is not None:
+                tr = (wa1 - wa0) * left / 7
+                L.append(f"По фактическому темпу веса: {'минус' if tr <= 0 else 'плюс'} {f1(abs(tr))} кг, около {f1(wa1 + tr)} кг.")
         if dfc < 150:
             adv.append("Дефицит почти нулевой. Добавь шаги или тренировку, ешь в коридоре 1800.")
         elif dfc > 800:
