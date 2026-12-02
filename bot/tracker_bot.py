@@ -31,7 +31,7 @@ INBOX = ROOT / "inbox"
 OUTBOX = ROOT / "outbox"
 TOKEN = os.environ.get("BOT_TOKEN", "")
 PROMPT_HOUR = 22
-DAY_STARTS_AT = 6  # сообщения до 06:00 относятся к предыдущему дню
+DAY_ROLLS_AT = 23  # в 23:00 по Хельсинки начинается новый день на сайте и в боте
 
 TYPES = {
     "ногиягодицы": "ноги+ягодицы",
@@ -371,7 +371,7 @@ def main():
         if chat["id"] != state["chat_id"]:
             continue
         when = datetime.datetime.fromtimestamp(msg["date"], TZ)
-        base_day = when.date() if when.hour >= DAY_STARTS_AT else when.date() - datetime.timedelta(days=1)
+        base_day = when.date() + datetime.timedelta(days=1) if when.hour >= DAY_ROLLS_AT else when.date()
         text = msg.get("text") or msg.get("caption") or ""
         if text.startswith(("/start", "/help")):
             send(chat["id"], "Привет ♡ Я записываю твои данные для трекера.\n\n" + HELP)

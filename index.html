@@ -177,7 +177,7 @@ ul.pts li::before{content:"✦";position:absolute;left:0;color:var(--rose);font-
 var TODAY='2026-12-02', REAL=null;
 try{var xr=new XMLHttpRequest();xr.open('GET','data/days.json?'+Date.now(),false);xr.send();
  if(xr.status===200){var jd=JSON.parse(xr.responseText);if(jd.days&&Object.keys(jd.days).length){REAL=jd.days;
-  var hn=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Helsinki'}));if(hn.getHours()<6)hn.setDate(hn.getDate()-1);
+  var hn=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Helsinki'}));if(hn.getHours()>=23)hn.setDate(hn.getDate()+1);
   TODAY=hn.getFullYear()+'-'+('0'+(hn.getMonth()+1)).slice(-2)+'-'+('0'+hn.getDate()).slice(-2)}}}catch(e){}
 var GOAL={kcal:1800,kcalTol:150,p:130,f:55,c:195,steps:8000,sleep:7,strength:3};
 /* only the habits we agreed on */
