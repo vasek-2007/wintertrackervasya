@@ -497,7 +497,7 @@ function viewHabits(){
     '<div class="cap">Считаются витамины, учёба (в нужные дни), сон и питание. Тренировки и шаги смотри в своих календарях.</div></section>';
   h+='<section class="card"><h2>Привычка по дням</h2><div class="sel" role="group" aria-label="Привычка">'+HROWS.map(function(r){return '<button type="button" class="chip" data-act="key" data-key="'+r[0]+'" aria-pressed="'+(r[0]===habKey)+'">'+r[2]+'</button>'}).join('')+'</div>'+
     calHead(y,m)+monthGrid(y,m,habKey==='train'?cellTrain:cellHabit(habKey),false)+
-    '<div class="legend"><span><i style="background:#c4506f"></i>'+(habKey==='study'?'сделала':'выполнено')+'</span>'+
+    '<div class="legend"><span><i style="background:#c4506f"></i>'+(habKey==='study'?'была':'выполнено')+'</span>'+
     (habKey==='study'?'<span><i style="border-style:dashed"></i>не надо</span><span><i></i>нет</span>':'<span><i></i>нет</span>')+
     (habKey==='train'?'<span>Н ноги+ягодицы · С спина+грудь · Ф фулбади · Т танцы · П пилатес · А акробатика</span>':'')+'</div>'+
     '<div class="summary">'+monthSummary(habKey,y,m)+'</div></section>';
@@ -540,7 +540,7 @@ function agg(ds){
   A.sleepN=gs.filter(function(g){return g.sleepH!=null}).length;A.nights7=gs.filter(function(g){return g.sleepH!=null&&g.sleepH>=GOAL.sleep}).length;
   A.bed=avg(gs.filter(function(g){return g.bed}).map(function(g){var m=tmin(g.bed);return m<720?m+1440:m}));
   A.steps=avg(col(function(g){return g.steps}));A.stepsN=gs.filter(function(g){return g.steps!=null}).length;A.steps8=gs.filter(function(g){return g.steps!=null&&g.steps>=GOAL.steps}).length;
-  A.kcal=avg(col(function(g){return g.kcal}));A.kcalN=gs.filter(function(g){return g.kcal!=null}).length;A.kcalOk=gs.filter(function(g){return g.kcal!=null&&Math.abs(g.kcal-GOAL.kcal)<=GOAL.kcalTol}).length;
+  A.lowK=gs.filter(function(g){return g.kcal!=null&&g.kcal<1450}).length;A.kcal=avg(col(function(g){return g.kcal}));A.kcalN=gs.filter(function(g){return g.kcal!=null}).length;A.kcalOk=gs.filter(function(g){return g.kcal!=null&&Math.abs(g.kcal-GOAL.kcal)<=GOAL.kcalTol}).length;
   A.prot=avg(col(function(g){return g.p}));
   A.vit=gs.filter(function(g){return g.vitamins}).length;
   A.sd=0;A.sa=gs.filter(function(g){return g.study==='attended'||g.study==='done'}).length;A.sm=gs.filter(function(g){return g.study==='missed'}).length;A.sNeed=A.sd+A.sa+A.sm;
@@ -568,6 +568,7 @@ function observations(A,minN){
 }
 function advice(A,ctx){
   var a=[];
+  if(A.lowK>=1||(A.kcalN>=2&&A.kcal<1550))a.unshift('Так нельзя, ты ела слишком мало: '+(A.lowK?A.lowK+' '+plural(A.lowK,'день','дня','дней')+' ниже 1450 ккал, это меньше твоего базового обмена, ':'')+'в среднем '+f0(A.kcal)+'. Лишний дефицит не ускоряет похудение, а забирает мышцы, силы и настроение и заканчивается срывом. Ешь в свои 1800 ± 150, дефицит и так получается за счёт движения.');
   if(ctx.week&&A.str<GOAL.strength){
     var zero=GROUPS.filter(function(x){return A.cov[x]===0}),map={'ноги':'ноги+ягодицы','ягодицы':'ноги+ягодицы','спина':'спина+грудь','грудь':'спина+грудь','руки':'фулбади','плечи':'фулбади','пресс':'пилатес'},sug=[];
     zero.forEach(function(x){if(sug.indexOf(map[x])<0)sug.push(map[x])});
