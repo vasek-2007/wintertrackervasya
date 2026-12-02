@@ -156,7 +156,7 @@ ul.pts li::before{content:"✦";position:absolute;left:0;color:var(--rose);font-
     <h1>Зимний трекер</h1>
     <div class="sub" id="today-label"></div>
   </header>
-  <div class="demo">Черновик с примерными данными за 28.10–01.12. Настоящие появятся после подключения бота и репозитория.</div>
+  <div class="demo" id="demoNote">Черновик с примерными данными за 28.10–01.12. Настоящие появятся после подключения бота и репозитория.</div>
   <nav id="tabs" aria-label="Разделы">
     <a href="#today" data-tab="today">Сегодня</a>
     <a href="#calendar" data-tab="calendar">Календарь</a>
@@ -172,7 +172,11 @@ ul.pts li::before{content:"✦";position:absolute;left:0;color:var(--rose);font-
 <script>
 (function(){
 'use strict';
-var TODAY='2026-12-02';
+var TODAY='2026-12-02', REAL=null;
+try{var xr=new XMLHttpRequest();xr.open('GET','data/days.json?'+Date.now(),false);xr.send();
+ if(xr.status===200){var jd=JSON.parse(xr.responseText);if(jd.days&&Object.keys(jd.days).length){REAL=jd.days;
+  var hn=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Helsinki'}));if(hn.getHours()<6)hn.setDate(hn.getDate()-1);
+  TODAY=hn.getFullYear()+'-'+('0'+(hn.getMonth()+1)).slice(-2)+'-'+('0'+hn.getDate()).slice(-2)}}}catch(e){}
 var GOAL={kcal:1800,kcalTol:150,p:130,f:55,c:195,steps:8000,sleep:7,strength:3};
 /* only the habits we agreed on */
 var HROWS=[['vit','Витамины','Витамины','of'],['study','Учёба','Учёба','of'],['sleep','Сон 7 ч+','Сон','of'],['food','Питание ±150','Питание','of'],['train','Тренировка','Тренировка','count'],['steps','Шаги 8000+','Шаги','count']];
@@ -235,9 +239,9 @@ function demo(){
   days[addDays(TODAY,-1)].note='Дедлайн по лабе, но вечером стало легче.';
   return days;
 }
-var DATA={days:demo()};
-var KEY='winter-tracker-demo-edits4';
-try{var saved=localStorage.getItem(KEY);if(saved){var o=JSON.parse(saved);for(var k in o)DATA.days[k]=o[k]}}catch(e){}
+var DATA={days:REAL||demo()};
+var KEY='winter-tracker-demo-edits4';if(REAL){var dn=document.getElementById('demoNote');if(dn)dn.style.display='none'}
+try{var saved=REAL?null:localStorage.getItem(KEY);if(saved){var o=JSON.parse(saved);for(var k in o)DATA.days[k]=o[k]}}catch(e){}
 function persist(){try{var o={};o[TODAY]=DATA.days[TODAY];localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 function ensureToday(){if(!DATA.days[TODAY])DATA.days[TODAY]={workouts:[],feelings:[],drivers:[]};var g=DATA.days[TODAY];g.workouts=g.workouts||[];return g}
 function G(d){return DATA.days[d]}
@@ -246,7 +250,7 @@ function sessions(g){return (g&&g.workouts)||[]}
 function strengthOf(g){return sessions(g).filter(function(w){return STRENGTH[w.type]})}
 
 /* ---------- state ---------- */
-var tab='today', calM={y:2026,m:11}, selDay=addDays(TODAY,-1), habKey='study', draftEmpty=true;
+var tab='today', calM={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1}, selDay=addDays(TODAY,-1), habKey='study', draftEmpty=true;
 
 /* habit state: null (no data) | on | half | empty | na */
 function hstate(g,key){

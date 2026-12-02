@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Бот трекера. Запускается из GitHub Actions каждые 30 минут.
+
+Что делает за один запуск:
+  1. забирает новые сообщения из Telegram (getUpdates);
+  2. разбирает строку с данными и пишет в data/days.json;
+  3. сохраняет сырой текст и скриншоты в inbox/;
+  4. отвечает в Telegram, что записано;
+  5. в 22:00 по Хельсинки присылает вечернюю анкету;
+  6. отправляет готовые отчёты из outbox/ (их кладёт туда Claude).
+
+Токен берётся из секрета BOT_TOKEN, в код он не попадает.
+"""
+import datetime
+import json
+import os
+import pathlib
+import re
+import sys
+import urllib.parse
+import urllib.request
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Europe/Helsinki")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+STATE_F = ROOT / "data" / "state.json"
+DAYS_F = ROOT / "data" / "days.json"
+INBOX = ROOT / "inbox"
+OUTBOX = ROOT / "outbox"
+TOKEN = os.environ.get("BOT_TOKEN", "")
+PROMPT_HOUR = 22
+DAY_STARTS_AT = 6  # сообщения до 06:00 относятся к предыдущему дню
+
+TYPES = {
+    "ногиягодицы": "ноги+ягодицы",
+    "спинагрудь": "спина+грудь",
+    "фулбади": "фулбади",
+    "фуллбади": "фулбади",
+    "танцы": "танцы",
+    "пилатес": "пилатес",
+    "акробатика": "акробатика",
+}
+STUDY = {"сделала": "done", "сходила": "attended", "не успела": "missed", "не нужно": "skip", "пропустила": "missed"}
+
+HELP = (
+    "Присылай данные одной строкой, порядок любой, лишнее можно пропускать:\n\n"
+    "сон 03:10-11:40, шаги 6840, расход 420, еда 1790 130/55/195, вес 72.0, "
+    "настроение 4, энергия 3, витамины да, учёба сходила, "
+    "тренировка ноги+ягодицы 60 легко\n\n"
+    "Можно добавить: чувства: тревожно, устала; повлияло: учёба, сон; заметка: любой текст\n"
+    "Если пишешь не про сегодня, начни с «вчера» или с даты 01.12.\n"
+    "Тренировки: ноги+ягодицы, спина+грудь, фулбади, танцы, пилатес, акробатика.\n"
+    "Скриншоты из Mi Fitness и FatSecret тоже можно присылать, я внесу цифры с них.\n"
+    "Вес пиши, когда взвешиваешься."
+)
+
+
+def api(method, **params):
+    data = urllib.parse.urlencode(params).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/{method}", data=data)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        res = json.load(r)
+    if not res.get("ok"):
+        raise RuntimeError(f"{method}: {res}")
+    return res["result"]
+
+
+def send(chat_id, text):
+    for i in range(0, len(text), 3800):
+        api("sendMessage", chat_id=chat_id, text=text[i:i + 3800])
+
+
+def load(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def save(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def norm(s):
+    return s.lower().replace("ё", "е")
+
+
+def num(s):
+    return float(s.replace(",", "."))
+
+
+def hours_between(bed, wake):
+    b = int(bed[:2]) * 60 + int(bed[3:])
+    w = int(wake[:2]) * 60 + int(wake[3:])
+    return ((w - b) % 1440) / 60
+
+
+def hhmm(h, m):
+    return f"{int(h):02d}:{int(m):02d}"
+
+
+def parse(text, default_day):
+    """Возвращает (день, поля, список распознанного)."""
+    day = default_day
+    t = norm(text)
+    m = re.match(r"\s*(вчера|позавчера|(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?)\b", t)
+    if m:
+        if m.group(1) == "вчера":
+            day = default_day - datetime.timedelta(days=1)
+        elif m.group(1) == "позавчера":
+            day = default_day - datetime.timedelta(days=2)
+        else:
+            year = default_day.year
+            if m.group(4):
+                year = int(m.group(4)) + (2000 if int(m.group(4)) < 100 else 0)
+            try:
+                day = datetime.date(year, int(m.group(3)), int(m.group(2)))
+            except ValueError:
+                pass
+        t = t[m.end():]
+    # свободные поля идут после маркеров; цифры ищем только до них
+    cut = len(t)
+    notes = {}
+    for key in ("чувства", "повлияло", "заметка"):
+        mm = re.search(key + r"\s*:", t)
+        if mm:
+            cut = min(cut, mm.start())
+    main = t[:cut]
+    rest = text[len(text) - len(t):] if False else t  # маркеры ищем в нормализованной копии
+    f, got = {}, []
+
+    def take(label, value):
+        f[label] = value
+        got.append(label)
+
+    mm = re.search(r"сон\s*(\d{1,2})[:.](\d{2})\s*(?:-|–|—|до)\s*(\d{1,2})[:.](\d{2})", main)
+    if mm:
+        bed, wake = hhmm(mm.group(1), mm.group(2)), hhmm(mm.group(3), mm.group(4))
+        f["bed"], f["wake"] = bed, wake
+        take("sleepH", round(hours_between(bed, wake), 2))
+    else:
+        mm = re.search(r"сон\s*(\d{1,2})\s*ч(?:ас\w*)?\s*(\d{1,2})?", main)
+        if mm:
+            take("sleepH", round(int(mm.group(1)) + int(mm.group(2) or 0) / 60, 2))
+        else:
+            mm = re.search(r"сон\s*(\d{1,2}(?:[.,]\d+)?)(?![\d:.])", main)
+            if mm:
+                take("sleepH", num(mm.group(1)))
+    mm = re.search(r"шаги\s*(\d+)", main)
+    if mm:
+        take("steps", int(mm.group(1)))
+    mm = re.search(r"расход\s*(\d+)", main)
+    if mm:
+        take("burn", int(mm.group(1)))
+    mm = re.search(r"еда\s*(\d+)", main)
+    if mm:
+        take("kcal", int(mm.group(1)))
+        tail = main[mm.end():]
+        b = re.match(r"\s*(?:б\s*)?(\d+)\s*[/\s]\s*(?:ж\s*)?(\d+)\s*[/\s]\s*(?:у\s*)?(\d+)", tail)
+        if b:
+            f["p"], f["f"], f["c"] = int(b.group(1)), int(b.group(2)), int(b.group(3))
+            got.append("БЖУ")
+    mm = re.search(r"вес\s*(\d{2,3}(?:[.,]\d+)?)", main)
+    if mm:
+        take("weight", num(mm.group(1)))
+    mm = re.search(r"настроение\s*([1-5])", main)
+    if mm:
+        take("mood", int(mm.group(1)))
+    mm = re.search(r"энергия\s*([1-5])", main)
+    if mm:
+        take("energy", int(mm.group(1)))
+    mm = re.search(r"витамин\w*\s*(да|нет|\+|-)", main)
+    if mm:
+        take("vitamins", mm.group(1) in ("да", "+"))
+    mm = re.search(r"учеба\s*(сделала|сходила|не успела|не нужно|пропустила)", main)
+    if mm:
+        take("study", STUDY[mm.group(1)])
+    works = []
+    for w in re.finditer(r"тренировка\s+(ноги\s*\+?\s*ягодицы|спина\s*\+?\s*грудь|фул+бади|танцы|пилатес|акробатика)\s*(\d+)?\s*(легко|нормально|тяжело)?", main):
+        key = re.sub(r"[\s+]", "", w.group(1))
+        works.append({"type": TYPES[key], "min": int(w.group(2) or 0), "feel": w.group(3) or "нормально"})
+    if works:
+        f["workouts"] = works
+        got.append("тренировки")
+    for key, field in (("чувства", "feelings"), ("повлияло", "drivers")):
+        mm = re.search(key + r"\s*:\s*([^;\n]*?)(?=\s*(?:чувства|повлияло|заметка)\s*:|;|\n|$)", t)
+        if mm:
+            f[field] = [x.strip() for x in mm.group(1).split(",") if x.strip()]
+            got.append(key)
+    mm = re.search(r"заметка\s*:\s*(.*)$", t, re.S)
+    if mm:
+        # заметку берём из исходного текста, чтобы сохранить регистр и ё
+        orig = re.search(r"[зЗ]аметка\s*:\s*(.*)$", text, re.S)
+        f["note"] = (orig.group(1) if orig else mm.group(1)).strip()
+        got.append("заметка")
+    return day, f, got
+
+
+def merge(days, day, f):
+    d = days.setdefault(day.isoformat(), {"workouts": [], "feelings": [], "drivers": []})
+    for k, v in f.items():
+        if k == "workouts":
+            have = {(w["type"], w["min"]) for w in d.get("workouts", [])}
+            for w in v:
+                if (w["type"], w["min"]) not in have:
+                    d.setdefault("workouts", []).append(w)
+        else:
+            d[k] = v
+    return d
+
+
+def summary(day, d):
+    out = []
+    if d.get("mood"):
+        out.append(f"настроение {d['mood']}")
+    if d.get("energy"):
+        out.append(f"энергия {d['energy']}")
+    if d.get("sleepH") is not None:
+        s = f"сон {d['sleepH']:.1f} ч".replace(".", ",")
+        if d.get("bed"):
+            s += f" ({d['bed']}–{d['wake']})"
+        out.append(s)
+    if d.get("steps") is not None:
+        out.append(f"шаги {d['steps']}")
+    if d.get("burn") is not None:
+        out.append(f"расход {d['burn']} ккал")
+    if d.get("kcal") is not None:
+        s = f"еда {d['kcal']} ккал"
+        if d.get("p") is not None:
+            s += f" (Б{d['p']}/Ж{d['f']}/У{d['c']})"
+        out.append(s)
+    if d.get("weight") is not None:
+        out.append(f"вес {d['weight']}".replace(".", ","))
+    if "vitamins" in d:
+        out.append("витамины " + ("да" if d["vitamins"] else "нет"))
+    if d.get("study"):
+        out.append("учёба: " + {v: k for k, v in STUDY.items() if k != "пропустила"}[d["study"]])
+    for w in d.get("workouts", []):
+        out.append(f"{w['type']} {w['min']} мин")
+    return f"Записала за {day.strftime('%d.%m')}: " + ", ".join(out)
+
+
+def download_photo(msg, stamp):
+    file_id = None
+    if msg.get("photo"):
+        file_id = msg["photo"][-1]["file_id"]
+    elif msg.get("document", {}).get("mime_type", "").startswith("image/"):
+        file_id = msg["document"]["file_id"]
+    if not file_id:
+        return None
+    info = api("getFile", file_id=file_id)
+    ext = pathlib.Path(info["file_path"]).suffix or ".jpg"
+    dest = INBOX / "files" / f"{stamp}{ext}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(f"https://api.telegram.org/file/bot{TOKEN}/{info['file_path']}", timeout=60) as r:
+        dest.write_bytes(r.read())
+    return dest
+
+
+def log_inbox(day, when, text, photo):
+    p = INBOX / f"{day.isoformat()}.md"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    line = f"- {when:%H:%M} {text.strip()}".rstrip()
+    if photo:
+        line += f" [скрин: files/{photo.name}]"
+    with p.open("a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+
+
+def main():
+    if not TOKEN:
+        print("BOT_TOKEN не задан")
+        sys.exit(1)
+    state = load(STATE_F, {"offset": 0, "chat_id": None, "last_prompt": "", "seen": []})
+    days_doc = load(DAYS_F, {"days": {}})
+    days = days_doc["days"]
+
+    for u in api("getUpdates", offset=state["offset"], timeout=0, allowed_updates=json.dumps(["message"])):
+        uid = u["update_id"]
+        state["offset"] = max(state["offset"], uid + 1)
+        if uid in state["seen"]:
+            continue
+        state["seen"] = (state["seen"] + [uid])[-300:]
+        msg = u.get("message")
+        if not msg:
+            continue
+        chat = msg["chat"]
+        if state["chat_id"] is None and chat.get("type") == "private":
+            state["chat_id"] = chat["id"]  # первый, кто написал боту, считается владельцем
+        if chat["id"] != state["chat_id"]:
+            continue
+        when = datetime.datetime.fromtimestamp(msg["date"], TZ)
+        base_day = when.date() if when.hour >= DAY_STARTS_AT else when.date() - datetime.timedelta(days=1)
+        text = msg.get("text") or msg.get("caption") or ""
+        if text.startswith(("/start", "/help")):
+            send(chat["id"], "Привет ♡ Я записываю твои данные для трекера.\n\n" + HELP)
+            continue
+        photo = download_photo(msg, f"{base_day.isoformat()}_{uid}")
+        day, fields, got = parse(text, base_day) if text else (base_day, {}, [])
+        log_inbox(day, when, text, photo)
+        if fields:
+            merge(days, day, fields)
+            send(chat["id"], summary(day, days[day.isoformat()]))
+        elif photo:
+            send(chat["id"], "Скрин сохранила. Цифры с него внесу при ближайшей обработке.")
+        else:
+            send(chat["id"], "Не нашла в сообщении данных. Вот как можно писать:\n\n" + HELP)
+
+    now = datetime.datetime.now(TZ)
+    today = now.date().isoformat()
+    if state["chat_id"] and now.hour == PROMPT_HOUR and state["last_prompt"] != today:
+        send(state["chat_id"], "Добрый вечер ♡ Как день? Пришли, что есть, одной строкой:\n\n" + HELP)
+        state["last_prompt"] = today
+
+    if state["chat_id"] and OUTBOX.exists():
+        for f in sorted(OUTBOX.glob("*.md")):
+            send(state["chat_id"], f.read_text(encoding="utf-8"))
+            (OUTBOX / "sent").mkdir(exist_ok=True)
+            f.rename(OUTBOX / "sent" / f.name)
+
+    days_doc["updated"] = now.isoformat(timespec="seconds")
+    save(DAYS_F, days_doc)
+    save(STATE_F, state)
+
+
+if __name__ == "__main__":
+    main()
