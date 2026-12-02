@@ -372,8 +372,7 @@ def main():
             send(chat["id"], "Привет ♡ Я записываю твои данные для трекера.\n\n" + HELP)
             continue
         if text.startswith(("/ask", "/опрос")):
-            send(chat["id"], "Добрый вечер ♡ Выбери кнопками, потом пришли цифры одной строкой:\n\n" + HELP)
-            send_survey(chat["id"], base_day, days)
+            send(chat["id"], "Добрый вечер ♡ Отметки дня (настроение, учёба, витамины, чувства) ставь на сайте. Сюда пришли цифры одной строкой:\n\n" + HELP)
             continue
         photo = download_photo(msg, f"{base_day.isoformat()}_{uid}")
         day, fields, got = parse(text, base_day) if text else (base_day, {}, [])
@@ -389,8 +388,7 @@ def main():
     now = datetime.datetime.now(TZ)
     today = now.date().isoformat()
     if state["chat_id"] and PROMPT_HOUR <= now.hour <= 23 and state["last_prompt"] != today:
-        send(state["chat_id"], "Добрый вечер ♡ Выбери кнопками, потом пришли цифры одной строкой:\n\n" + HELP)
-        send_survey(state["chat_id"], now.date(), days)
+        send(state["chat_id"], "Добрый вечер ♡ Отметки дня (настроение, учёба, витамины, чувства) ставь на сайте. Сюда пришли цифры одной строкой:\n\n" + HELP)
         state["last_prompt"] = today
 
     # отчёты после вечерней анкеты: воскресенье и последний день месяца, в 23:00
@@ -404,8 +402,7 @@ def main():
 
     if state["chat_id"] and OUTBOX.exists():
         for f in sorted(OUTBOX.glob("*.survey")):
-            send(state["chat_id"], "Тестовый опрос ♡ Нажимай кнопки, цифры пришли потом строкой, пример: /help")
-            send_survey(state["chat_id"], now.date(), days)
+            send(state["chat_id"], "Напоминание ♡ Отметки ставь на сайте, цифры присылай сюда строкой, пример: /help")
             (OUTBOX / "sent").mkdir(exist_ok=True)
             f.rename(OUTBOX / "sent" / f.name)
         for f in sorted(OUTBOX.glob("*.md")):
