@@ -2,7 +2,8 @@
 import datetime
 
 STRENGTH = {"ноги+ягодицы": {"ноги", "ягодицы"}, "спина+грудь": {"спина", "грудь"}, "фулбади": {"ноги", "ягодицы", "спина", "руки"}}
-ALL = {"ноги", "ягодицы", "спина", "грудь", "руки", "плечи"}
+ALL = {"ноги", "ягодицы", "спина", "грудь", "руки", "плечи", "пресс"}
+OTHER = {"пилатес": {"пресс"}}
 
 
 def avg(a):
@@ -77,8 +78,8 @@ def report(days, start, end, title, monthly=False):
     per = len(strength) / weeks
     L.append(f"Силовые: {len(strength)} (в среднем {f1(per)} в неделю, норма 3), остальные тренировки: {len(other)}.")
     cov = set()
-    for w in strength:
-        cov |= STRENGTH[w["type"]] | set(w.get("muscles", []))
+    for w in strength + other:
+        cov |= STRENGTH.get(w["type"], OTHER.get(w["type"], set())) | set(w.get("muscles", []))
     miss = sorted(ALL - cov)
     if per < 2.5:
         adv.append("Силовых меньше нормы. Поставь в расписание конкретные дни, например пн, ср, пт.")
