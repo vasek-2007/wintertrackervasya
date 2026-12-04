@@ -113,6 +113,7 @@
   },
   "2026-12-03": {
    "bed": "02:43",
+   "burn": 792,
    "c": 240,
    "drivers": [],
    "energy": 5,
@@ -122,8 +123,17 @@
    "mood": 5,
    "p": 70,
    "sleepH": 7.3,
+   "steps": 8857,
    "study": "skip",
    "wake": "10:01",
+   "workouts": []
+  },
+  "2026-12-04": {
+   "bed": "02:47",
+   "drivers": [],
+   "feelings": [],
+   "sleepH": 7.38,
+   "wake": "10:10",
    "workouts": []
   }
  },
