@@ -150,8 +150,11 @@
    "workouts": []
   },
   "2026-12-05": {
+   "bed": "03:26",
    "drivers": [],
    "feelings": [],
+   "sleepH": 6.6,
+   "wake": "10:02",
    "workouts": []
   }
  },
