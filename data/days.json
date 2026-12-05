@@ -151,13 +151,29 @@
   },
   "2026-12-05": {
    "bed": "03:26",
+   "burn": 787,
+   "c": 166,
    "drivers": [],
+   "f": 65,
    "feelings": [],
+   "kcal": 1785,
+   "p": 128,
    "sleepH": 6.6,
+   "steps": 732,
    "study": "attended",
    "vitamins": true,
    "wake": "10:02",
-   "workouts": []
+   "workouts": [
+    {
+     "feel": "тяжело",
+     "min": 86,
+     "muscles": [
+      "ноги",
+      "ягодицы"
+     ],
+     "type": "ноги+ягодицы"
+    }
+   ]
   }
  },
  "updated": "2026-12-05T09:16:43.038Z"
