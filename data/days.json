@@ -178,15 +178,23 @@
    ]
   },
   "2026-12-06": {
+   "bed": "04:12",
+   "burn": 490,
+   "c": 212,
    "drivers": [
     "люди"
    ],
    "energy": 4,
+   "f": 63,
    "feelings": [
     "нормально",
     "радостно"
    ],
+   "kcal": 1866,
    "mood": 4,
+   "p": 62,
+   "sleepH": 7.22,
+   "steps": 3947,
    "study": "skip",
    "vitamins": true,
    "workouts": []
