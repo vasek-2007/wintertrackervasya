@@ -203,7 +203,9 @@
    "bed": "03:31",
    "drivers": [],
    "energy": 3,
-   "feelings": [],
+   "feelings": [
+    "устала"
+   ],
    "mood": 4,
    "sleepH": 4.22,
    "study": "attended",
@@ -212,5 +214,5 @@
    "workouts": []
   }
  },
- "updated": "2026-12-07T16:52:51.605Z"
+ "updated": "2026-12-07T16:52:58.201Z"
 }
