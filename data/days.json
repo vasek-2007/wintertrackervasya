@@ -201,14 +201,20 @@
   },
   "2026-12-07": {
    "bed": "03:31",
+   "burn": 558,
+   "c": 213,
    "drivers": [],
    "energy": 3,
+   "f": 65,
    "feelings": [
     "устала",
     "апатия"
    ],
+   "kcal": 1768,
    "mood": 4,
+   "p": 63,
    "sleepH": 4.22,
+   "steps": 8867,
    "study": "attended",
    "vitamins": true,
    "wake": "07:44",
