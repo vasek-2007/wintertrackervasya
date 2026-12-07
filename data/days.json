@@ -200,9 +200,12 @@
    "workouts": []
   },
   "2026-12-07": {
+   "bed": "03:31",
    "drivers": [],
    "feelings": [],
+   "sleepH": 4.22,
    "study": "attended",
+   "wake": "07:44",
    "workouts": []
   }
  },
