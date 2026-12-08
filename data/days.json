@@ -221,6 +221,8 @@
    "workouts": []
   },
   "2026-12-08": {
+   "bed": "22:27",
+   "burn": 648,
    "drivers": [
     "учёба",
     "люди"
@@ -232,6 +234,8 @@
     "грусть"
    ],
    "mood": 1,
+   "sleepH": 9.2,
+   "steps": 7025,
    "study": "attended",
    "vitamins": true,
    "workouts": []
