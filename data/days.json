@@ -222,12 +222,14 @@
   },
   "2026-12-08": {
    "drivers": [],
-   "feelings": [],
+   "feelings": [
+    "тревожно"
+   ],
    "mood": 4,
    "study": "attended",
    "vitamins": true,
    "workouts": []
   }
  },
- "updated": "2026-12-08T20:27:10.224Z"
+ "updated": "2026-12-08T20:27:17.291Z"
 }
