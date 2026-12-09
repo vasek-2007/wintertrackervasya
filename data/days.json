@@ -241,18 +241,26 @@
    "workouts": []
   },
   "2026-12-09": {
+   "bed": "00:45",
+   "burn": 692,
+   "c": 190,
    "drivers": [
     "учёба",
     "люди"
    ],
    "energy": 2,
+   "f": 65,
    "feelings": [
     "раздражение",
     "грусть",
     "много переживала",
     "устала"
    ],
+   "kcal": 1878,
    "mood": 1,
+   "p": 100,
+   "sleepH": 5.87,
+   "steps": 10796,
    "study": "attended",
    "vitamins": true,
    "workouts": []
