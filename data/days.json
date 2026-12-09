@@ -264,7 +264,13 @@
    "study": "attended",
    "vitamins": true,
    "workouts": []
+  },
+  "2026-12-10": {
+   "drivers": [],
+   "feelings": [],
+   "study": "skip",
+   "workouts": []
   }
  },
- "updated": "2026-12-09T20:23:25.724Z"
+ "updated": "2026-12-09T21:21:26.262Z"
 }
