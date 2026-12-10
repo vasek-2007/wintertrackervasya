@@ -266,17 +266,26 @@
    "workouts": []
   },
   "2026-12-10": {
+   "bed": "01:00",
+   "burn": 446,
+   "c": 205,
    "drivers": [
     "люди"
    ],
    "energy": 4,
+   "f": 23,
    "feelings": [
     "тревожно",
     "много переживала"
    ],
+   "kcal": 1234,
    "mood": 3,
+   "p": 50,
+   "sleepH": 9.38,
+   "steps": 1070,
    "study": "skip",
    "vitamins": true,
+   "wake": "10:23",
    "workouts": []
   }
  },
