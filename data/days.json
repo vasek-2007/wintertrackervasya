@@ -270,12 +270,15 @@
     "люди"
    ],
    "energy": 4,
-   "feelings": [],
+   "feelings": [
+    "тревожно",
+    "много переживала"
+   ],
    "mood": 3,
    "study": "skip",
    "vitamins": true,
    "workouts": []
   }
  },
- "updated": "2026-12-10T20:13:19.514Z"
+ "updated": "2026-12-10T20:13:40.829Z"
 }
