@@ -309,7 +309,14 @@
    "sleepH": 8.33,
    "steps": 9070,
    "workouts": []
+  },
+  "2026-12-12": {
+   "drivers": [],
+   "feelings": [],
+   "study": "attended",
+   "vitamins": true,
+   "workouts": []
   }
  },
- "updated": "2026-12-12T09:10:26+02:00"
+ "updated": "2026-12-12T09:12:10.713Z"
 }
