@@ -296,6 +296,19 @@
    "vitamins": true,
    "wake": "10:23",
    "workouts": []
+  },
+  "2026-12-11": {
+   "bed": "00:55",
+   "burn": 560,
+   "c": 234,
+   "drivers": [],
+   "f": 10,
+   "feelings": [],
+   "kcal": 1250,
+   "p": 62,
+   "sleepH": 8.33,
+   "steps": 9070,
+   "workouts": []
   }
  },
  "updated": "2026-12-12T09:10:26+02:00"
