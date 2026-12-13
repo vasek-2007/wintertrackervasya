@@ -338,14 +338,17 @@
    "burn": 604,
    "c": 197,
    "drivers": [],
+   "energy": 4,
    "f": 68,
    "feelings": [],
    "kcal": 1780,
+   "mood": 4,
    "p": 61,
    "sleepH": 7.6,
    "steps": 10640,
+   "vitamins": true,
    "workouts": []
   }
  },
- "updated": "2026-12-12T23:25:20+02:00"
+ "updated": "2026-12-13T23:20:30+02:00"
 }
