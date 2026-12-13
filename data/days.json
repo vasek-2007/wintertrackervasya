@@ -320,8 +320,16 @@
    "workouts": []
   },
   "2026-12-12": {
+   "bed": "03:47",
+   "burn": 508,
+   "c": 292,
    "drivers": [],
+   "f": 30,
    "feelings": [],
+   "kcal": 1776,
+   "p": 86,
+   "sleepH": 6.07,
+   "steps": 1147,
    "study": "attended",
    "vitamins": true,
    "workouts": []
