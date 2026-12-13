@@ -335,9 +335,15 @@
    "workouts": []
   },
   "2026-12-13": {
+   "burn": 604,
+   "c": 197,
    "drivers": [],
+   "f": 68,
    "feelings": [],
+   "kcal": 1780,
+   "p": 61,
    "sleepH": 7.6,
+   "steps": 10640,
    "workouts": []
   }
  },
