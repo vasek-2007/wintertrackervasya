@@ -344,7 +344,7 @@
    "kcal": 1780,
    "mood": 4,
    "p": 61,
-   "sleepH": 7.6,
+   "sleepH": 8.2,
    "steps": 10640,
    "vitamins": true,
    "workouts": []
@@ -352,9 +352,10 @@
   "2026-12-14": {
    "drivers": [],
    "feelings": [],
+   "mood": 4,
    "study": "missed",
    "workouts": []
   }
  },
- "updated": "2026-12-13T22:05:43.046Z"
+ "updated": "2026-12-14T23:40:28+02:00"
 }
