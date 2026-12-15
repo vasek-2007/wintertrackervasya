@@ -1,3 +1,4 @@
+import {connectReader, disconnectReader} from './calendar-device.js';
 import * as github from './github-storage.js';
 import {mountWinter, mountStudy} from './trackers.js';
 
@@ -293,8 +294,12 @@ function calendar() {
   const rows = [...events, ...app.dashboard.lessons.map(l=>({time:l.start,title:subjects[l.subj]||'Занятие'})),
     ...app.dashboard.tests.map(t=>({time:t.time,title:(subjects[t.subj]||'Учёба')+' · '+({exam:'экзамен',credit:'зачёт',test:'контрольная'}[t.type]||'событие')}))];
   rows.sort((a,b)=>(a.time||'').localeCompare(b.time||''));
-  const statusText = {error:'Не удалось получить Google Calendar.',not_connected:'Google Calendar ещё не подключён.'}[app.calendar.status];
-  return (statusText?empty(statusText):'')+(rows.length?'<ul class="list">'+rows.map(e=>'<li>'+esc([e.time,e.title].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>':!statusText?empty('На сегодня событий нет.'):'');
+  const statusText = {error:'Не удалось обновить Google Calendar.',not_connected:'Google Calendar ещё не подключён.',
+    waiting:'Устройство подключено. Жду первую синхронизацию Google Calendar.',
+    stale:'Показана последняя сохранённая копия календаря.'}[app.calendar.status];
+  const connect = app.github&&app.calendar.status==='not_connected' ?
+    button('Подключить Google Calendar','calendar-connect'):'';
+  return connect+(statusText?empty(statusText):'')+(rows.length?'<ul class="list">'+rows.map(e=>'<li>'+esc([e.time,e.title].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>':!statusText?empty('На сегодня событий нет.'):'');
 }
 
 function inbox() {
@@ -376,7 +381,10 @@ function settings() {
     ' · '+esc(cfg.morning||'10:00')+' / '+esc(cfg.evening||'23:00')+'</p>'+button('Расписание и отдых','settings-edit'))+
     card('Данные','<div class="row">'+button('Скачать резервную копию','backup')+button('Обновить','refresh')+'</div>')+
     (app.github?card('Запись подключена','<p>GitHub · vdvasina-life</p><div class="row">'+button('Изменить ключ','github-key')+
-      button('Удалить ключ из vdvasina life','github-forget')+'</div>'):'')+'</div>';
+      button('Удалить ключ из vdvasina life','github-forget')+'</div>')+
+      card('Google Calendar',app.calendar.status==='not_connected'
+        ?button('Подключить Google Calendar','calendar-connect')
+        :button('Отключить календарь на этом устройстве','calendar-disconnect')):'')+'</div>';
 }
 
 function editGithubKey() {
@@ -567,6 +575,30 @@ document.addEventListener('click', async event => {
   if(action==='period') {period=id;render();}
   if(action==='plan-edit') editPlan();
   if(action==='settings-edit') editSettings();
+  if(action==='calendar-connect'&&!writing) {
+    target.disabled=true;
+    try {
+      await connectReader(reader=>github.changeCalendarReader(readers=>[
+        ...readers.filter(x=>x.id!==reader.id),reader
+      ]));
+      await refresh();
+    } catch (error) {
+      status(error.message);
+    } finally {
+      target.disabled=false;
+    }
+  }
+  if(action==='calendar-disconnect'&&!writing) {
+    target.disabled=true;
+    try {
+      await disconnectReader(id=>github.changeCalendarReader(readers=>readers.filter(x=>x.id!==id)));
+      await refresh();
+    } catch (error) {
+      status(error.message);
+    } finally {
+      target.disabled=false;
+    }
+  }
   if(action==='github-key'&&!writing) editGithubKey();
   if(action==='github-forget'&&!writing) {
     try {

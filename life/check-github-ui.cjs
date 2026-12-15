@@ -2,6 +2,7 @@ const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
+const {pathToFileURL}=require('node:url');
 const {createHash}=require('node:crypto');
 
 const url='https://vasek-2007.github.io/vdvasina-life/life/';
@@ -15,6 +16,7 @@ let conflict=false;
 let writes=0;
 
 (async()=>{
+  const {encryptCalendar}=await import(pathToFileURL(join(__dirname,'..','bot','calendar_snapshot.mjs')).href);
   const browser=await chromium.launch({executablePath:process.env.LIFE_CHROMIUM||undefined,headless:true});
   try {
     const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
@@ -36,19 +38,29 @@ let writes=0;
       assert(requestUrl.pathname.startsWith(prefix));
       assert.equal(request.headers().authorization,'Bearer '+secret);
       const path=requestUrl.pathname.slice(prefix.length);
-      const current=bytes(docs[path]);
+      const current=path in docs?bytes(docs[path]):null;
       if(request.method()==='GET') {
         assert.equal(requestUrl.searchParams.get('ref'),'vdvasina-life');
+        if(!current)return route.fulfill({status:404,json:{message:'not found'}});
         return route.fulfill({json:{sha:sha(current),content:current.toString('base64')}});
       }
       const body=request.postDataJSON();
       assert.equal(body.branch,'vdvasina-life');
-      assert.equal(body.sha,sha(current));
+      assert.equal(body.sha,current?sha(current):undefined);
       if(conflict)return route.fulfill({status:409,json:{message:'conflict'}});
       const replacement=Buffer.from(body.content,'base64');
       assert(!replacement.includes(secret));
       docs[path]=JSON.parse(replacement);
-      writes++;
+      if(path==='data/calendar-readers.json') {
+        const {readers}=docs[path];
+        assert.equal(readers.length,1);
+        assert.equal(readers[0].key.d,undefined);
+        const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',dateStyle:'short'}).format(new Date());
+        docs['data/calendar.enc.json']=encryptCalendar(readers,[{
+          start:date+'T14:00:00+03:00',end:date+'T15:00:00+03:00',summary:'Закрытое учебное событие'
+        }]);
+        assert(!bytes(docs['data/calendar.enc.json']).includes('Закрытое учебное событие'));
+      } else writes++;
       return route.fulfill({json:{content:{sha:sha(bytes(docs[path]))}}});
     });
 
@@ -87,8 +99,13 @@ let writes=0;
     await page.reload();
     await page.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
     assert.equal(await page.getByLabel('Ключ GitHub',{exact:true}).count(),0);
+    conflict=false;
+    await page.getByRole('button',{name:'Подключить Google Calendar'}).click();
+    await page.getByText('14:00 · Закрытое учебное событие',{exact:true}).waitFor();
+    await page.reload();
+    await page.getByText('14:00 · Закрытое учебное событие',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
-    console.log('GitHub Pages mode: credential remembered, branch and SHA enforced, goal persisted, conflict retained as draft.');
+    console.log('GitHub Pages mode: credential remembered, branch and SHA enforced, goal persisted, conflict retained as draft, encrypted Google Calendar displayed.');
   } finally {
     await browser.close();
   }

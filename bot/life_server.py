@@ -224,7 +224,8 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         file = {"/life/": "index.html", "/life/app.js": "app.js", "/life/style.css": "style.css",
-                "/life/trackers.js": "trackers.js", "/life/github-storage.js": "github-storage.js"}.get(path)
+                "/life/trackers.js": "trackers.js", "/life/github-storage.js": "github-storage.js",
+                "/life/calendar-device.js": "calendar-device.js"}.get(path)
         if not file:
             return self.json(404, {"error": "Страница не найдена."})
         kind = mimetypes.guess_type(file)[0] or "application/octet-stream"

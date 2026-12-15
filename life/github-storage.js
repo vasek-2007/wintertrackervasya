@@ -1,3 +1,5 @@
+import {readCalendar, readersPath} from './calendar-device.js';
+
 const host = 'vasek-2007.github.io';
 const query = new URLSearchParams(location.search);
 export const githubMode = location.hostname === host ||
@@ -84,6 +86,23 @@ export async function write(name, snapshot) {
   return {rev:result.content.sha,data:snapshot.data};
 }
 
+export async function changeCalendarReader(edit) {
+  let record;
+  try {
+    record = await readFile(readersPath);
+  } catch (error) {
+    if (error.status!==404) throw error;
+    record = {data:{readers:[]}};
+  }
+  if (!Array.isArray(record.data.readers)) throw new Error('Список устройств календаря повреждён.');
+  const readers = edit(record.data.readers);
+  if (readers.length>8) throw new Error('Подключено восемь устройств. Отключи одно из них.');
+  if (JSON.stringify(readers)===JSON.stringify(record.data.readers)) return;
+  await request(readersPath,{body:{message:'vdvasina life: обновить устройства календаря',branch,
+    ...(record.rev?{sha:record.rev}:{}),
+    content:toBase64(new TextEncoder().encode(JSON.stringify({readers},null,2)+'\n'))}});
+}
+
 export async function uploadImage(file) {
   if (!file || file.size===0 || file.size>4*1024*1024) throw new Error('Выбери изображение размером до 4 МБ.');
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -109,7 +128,7 @@ const shift = (date, days) => {
   return value.toISOString().slice(0,10);
 };
 
-function dashboard({life,days,study}) {
+function dashboard({life,days,study}, calendar) {
   const config = life.settings;
   const timezone = config.timezone||'Europe/Moscow';
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:timezone,dateStyle:'short'}).format(new Date());
@@ -121,10 +140,13 @@ function dashboard({life,days,study}) {
   const compare = (a,b) => a.localeCompare(b);
   function plan(day, assigned = new Set()) {
     const lessonCount = lessons.filter(l=>l.date===day).length;
-    const significant = resting(day)||activeTests.some(e=>e.date===day)||health[day]?.workouts?.length;
+    const calendarEvents=calendar.events.filter(e=>e.days.includes(day)&&!e.free);
+    const busy=calendarEvents.reduce((total,e)=>total+e.minutes,0);
+    const significant = resting(day)||activeTests.some(e=>e.date===day)||health[day]?.workouts?.length||
+      calendarEvents.some(e=>e.important);
     const lowEnergy = (health[day]?.energy||3)<=2 || (health[day]?.mood||3)<=2;
     const count = significant?1:lowEnergy?2:3;
-    let budget = Math.max(10,(significant?25:lowEnergy?35:90)-30*lessonCount);
+    let budget = Math.max(10,(significant?25:lowEnergy?35:90)-30*lessonCount-Math.floor(busy/3));
     const candidates = life.tasks.filter(t=>!assigned.has(t.id)&&!t.done&&!['cancelled','delegated','done'].includes(t.status)
       && ![t.start,t.date,t.snooze].some(date=>date&&date>day)
       && (!t.deadline||t.deadline<=shift(day,Number(t.lead??3))));
@@ -175,6 +197,7 @@ export async function load() {
     throw new Error('Формат данных GitHub изменился.');
   }
   const payload = Object.fromEntries(entries.map(([name,record])=>[name,record.data]));
-  return {docs, dashboard:dashboard(payload), github:true,
-    calendar:{status:'not_connected',events:[]},finance:{status:'not_connected',rows:[]}};
+  const calendar=await readCalendar(readFile);
+  return {docs, dashboard:dashboard(payload,calendar), github:true,
+    calendar,finance:{status:'not_connected',rows:[]}};
 }
