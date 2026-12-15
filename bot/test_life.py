@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from urllib.parse import urlencode
 
-from life_bot import owned, process, schedule
+from life_bot import owned, process, schedule, survey_view
 from life_core import complete, goal_progress, missing, plan, reply_date, resting
 from life_server import Conflict, Store, configured_owner, verify
 
@@ -66,6 +66,16 @@ class LifeTest(unittest.TestCase):
         self.assertNotIn("vitamins",missing({"vitamins":False}))
         self.assertNotIn("steps",missing({"steps":0}))
         self.assertNotIn("workout_logged",missing({"workouts":[{}]}))
+
+    def test_survey_labels_fit_mobile(self):
+        text, markup = survey_view("2026-12-15", ["mood", "energy", "note"])
+        rows = markup["inline_keyboard"]
+        self.assertEqual([b["text"][-1] for b in rows[0]], list("12345"))
+        self.assertEqual([b["text"][-1] for b in rows[1]], list("12345"))
+        self.assertTrue(all(len(b["text"]) <= 3 for row in rows[:2] for b in row))
+        self.assertEqual(rows[1][3]["callback_data"], "e:2026-12-15:4")
+        self.assertIn("энергия", text)
+        self.assertNotIn("витамины", text)
 
     def test_schedule_respects_rest_and_does_not_duplicate(self):
         state = {}
