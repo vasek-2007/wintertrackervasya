@@ -261,7 +261,7 @@
       "start": "08:30",
       "end": "10:00",
       "place": "Лекция · ауд. 1515",
-      "status": ""
+      "status": "missed"
     },
     {
       "id": "nmpummc",
@@ -270,7 +270,7 @@
       "start": "10:10",
       "end": "11:40",
       "place": "Практика · ауд. 1502",
-      "status": ""
+      "status": "missed"
     },
     {
       "id": "p4j62lr",
@@ -279,7 +279,7 @@
       "start": "11:50",
       "end": "13:20",
       "place": "Практика · ауд. 1512",
-      "status": ""
+      "status": "missed"
     },
     {
       "id": "0x3cmwf",
@@ -288,7 +288,7 @@
       "start": "14:00",
       "end": "15:30",
       "place": "Практика · ауд. 1502",
-      "status": ""
+      "status": "missed"
     },
     {
       "id": "tc2ljmz",
@@ -297,7 +297,7 @@
       "start": "08:30",
       "end": "10:00",
       "place": "Лекция · ауд. 3805",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "mk4s9l7",
@@ -306,7 +306,7 @@
       "start": "10:10",
       "end": "11:40",
       "place": "Практика · ауд. 3212",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "a9tqonr",
@@ -315,7 +315,7 @@
       "start": "11:50",
       "end": "13:20",
       "place": "Практика · ауд. 3202",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "uk8zn6g",
@@ -324,7 +324,7 @@
       "start": "14:00",
       "end": "15:30",
       "place": "Практика · ауд. 3204",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "2q38lcs",
@@ -333,7 +333,7 @@
       "start": "08:30",
       "end": "10:00",
       "place": "Практика · ауд. 3211",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "2shom4x",
@@ -342,7 +342,7 @@
       "start": "10:10",
       "end": "11:40",
       "place": "Практика · ауд. 3402",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "y78p4q2",
@@ -351,7 +351,7 @@
       "start": "11:50",
       "end": "13:20",
       "place": "Практика · ауд. 3310",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "wodr2vm",
@@ -360,7 +360,7 @@
       "start": "14:00",
       "end": "15:30",
       "place": "Лекция · ауд. 3305",
-      "status": ""
+      "status": "sick"
     },
     {
       "id": "q94mzc2",
