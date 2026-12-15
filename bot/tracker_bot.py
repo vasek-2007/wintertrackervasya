@@ -92,7 +92,7 @@ def send_survey(chat_id, day, days):
         api("sendMessage", chat_id=chat_id, text=text, reply_markup=json.dumps(k[kind]))
 
 
-def handle_callback(cb, days, chat_id):
+def handle_callback(cb, days, chat_id, notify=True):
     kind, iso, val = cb["data"].split(":")
     day = datetime.date.fromisoformat(iso)
     d = days.setdefault(iso, {"workouts": [], "feelings": [], "drivers": []})
@@ -113,6 +113,8 @@ def handle_callback(cb, days, chat_id):
             cur.remove(name)
         else:
             cur.append(name)
+    if not notify:
+        return
     try:
         api("answerCallbackQuery", callback_query_id=cb["id"])
         api("editMessageReplyMarkup", chat_id=cb["message"]["chat"]["id"], message_id=cb["message"]["message_id"],

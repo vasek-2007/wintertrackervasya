@@ -41,9 +41,14 @@ def survey(iso, days, state, reminder=False):
             buttons.append([{"text": f"{SURVEY[key]} · {('да' if value else 'нет') if short == 'v' else value}",
                              "callback_data": f"{short}:{iso}:{value}"} for value in options])
     prefix = "Можно дописать за" if reminder else "Опрос за"
+    examples = {"mood":"настроение 4", "energy":"энергия 3", "note":"заметка: спокойно закончила день",
+                "vitamins":"витамины да", "kcal":"1800 ккал", "steps":"шаги 5200",
+                "sleepH":"сон 7 ч 30", "workout_logged":"без тренировки"}
+    hint = ", ".join(examples[key] for key in keys if key != "note")
+    if "note" in keys:
+        hint += ("\n" if hint else "") + examples["note"]
     enqueue(state, f"{prefix} {iso}\nОсталось: {', '.join(SURVEY[k] for k in keys)}.\n"
-            "Ответь на это сообщение. Например: настроение 4, энергия 3, шаги 5200. "
-            "Для итогов напиши «заметка: …». Если тренировки не было, напиши «без тренировки».",
+            f"Ответь на это сообщение. Пример:\n{hint}",
             {"inline_keyboard": buttons}, survey=iso)
 
 
@@ -57,7 +62,7 @@ def task_buttons(tasks):
                                 for t in tasks[:12]]}
 
 
-def process(update, owner, life, health, study, state):
+def process(update, owner, life, health, study, state, inbox_write=None):
     cb = update.get("callback_query")
     now = local_now(life)
     day = now.date()
@@ -86,7 +91,7 @@ def process(update, owner, life, health, study, state):
                 lesson["status"] = status
                 enqueue(state, "Посещаемость сохранена.")
         elif action in {"m", "e", "s", "v", "f", "d"}:
-            legacy.handle_callback(cb, health, owner)
+            legacy.handle_callback(cb, health, owner, notify=False)
         return
     msg = update.get("message", {})
     if not owned(msg, owner):
@@ -102,6 +107,13 @@ def process(update, owner, life, health, study, state):
         enqueue(state, "Можно написать мысль, прислать скриншот или выбрать действие.",
                 {"keyboard": keyboard, "resize_keyboard": True})
         return
+    if content.lower().startswith("поручение:"):
+        value = content.split(":",1)[1].strip()
+        if value:
+            life["notes"].append({"id":f"telegram-{update['update_id']}", "value":value,
+                                  "date":day.isoformat(), "kind":"assistant"})
+            enqueue(state,"Поручение во входящих.")
+            return
     if content in ("План", "/plan", "/план", "Задачи"):
         selected = plan(life, day, health.get(day.isoformat()))
         if content == "Задачи":
@@ -188,7 +200,10 @@ def process(update, owner, life, health, study, state):
         fields["workout_logged"] = True
     stamp = str(update["update_id"])
     photo = legacy.download_photo(msg, f"{target.isoformat()}_{stamp}")
-    legacy.log_inbox(target, when, content, photo)
+    if inbox_write:
+        inbox_write(target, when, content, photo, stamp)
+    else:
+        legacy.log_inbox(target, when, content, photo)
     if not fields or photo:
         life["notes"].append({"id": f"telegram-{stamp}", "value": content or "Скриншот из Telegram",
                               "date": target.isoformat(), "kind": "inbox",
@@ -222,8 +237,12 @@ def schedule(life, health, study, state, now, calendar):
             enqueue(state, plan_message(selection), task_buttons(selection))
             for task in selection:
                 task["last_suggested"] = iso
-            yesterday = (day - timedelta(days=1)).isoformat()
-            if yesterday in state.get("surveys", {}) and not state["surveys"][yesterday].get("snooze"):
+            previous_day = day - timedelta(days=1)
+            yesterday = previous_day.isoformat()
+            previous = state.get("surveys", {}).get(yesterday, {})
+            if (not previous.get("snooze") and not resting(cfg, previous_day)
+                    and previous_day.isoweekday() in cfg.get("notification_days", list(range(1,8)))
+                    and cfg.get("evening_enabled", True)):
                 survey(yesterday, health, state, reminder=True)
         else:
             survey(iso, health, state)
@@ -253,24 +272,24 @@ def schedule(life, health, study, state, now, calendar):
             survey(key, health, state, reminder=True)
 
 
-def cycle(store, owner):
-    from life_server import Store
+def cycle(store, owner, inbox_write=None):
+    from life_server import Conflict
     with store.transaction(write=False) as con:
-        old_state = Store.get(con, "state")["data"]
-        initial_life = Store.get(con, "life")["data"]
+        old_state = store.get(con, "state")["data"]
+        initial_life = store.get(con, "life")["data"]
     updates = legacy.api("getUpdates", offset=old_state.get("offset", 0), timeout=0,
                          allowed_updates=json.dumps(["message", "callback_query"]))
     calendar, _ = google_read(local_now(initial_life))
     # Each acknowledged offset and corresponding change commit together.
     with store.transaction() as con:
-        records = {name: Store.get(con, name) for name in ("life", "days", "study", "state")}
+        records = {name: store.get(con, name) for name in ("life", "days", "study", "state")}
         life, days, study, state = (r["data"] for r in records.values())
         health = days["days"]
         for update in updates:
             uid = update["update_id"]
             if uid < state.get("offset", 0):
                 continue
-            process(update, owner, life, health, study, state)
+            process(update, owner, life, health, study, state, inbox_write)
             state["offset"] = uid + 1
         now = local_now(life)
         legacy.sync_study(health, now.date(), study)
@@ -282,7 +301,7 @@ def cycle(store, owner):
             if digest not in state.setdefault("outbox_seen", []) and not any(x.get("outbox") == digest for x in old_queue):
                 enqueue(state, raw.decode("utf-8").strip(), outbox=digest)
         for name, record in records.items():
-            Store.put(con, name, record["rev"], record["data"])
+            store.put(con, name, record["rev"], record["data"])
     for update in updates:
         callback = update.get("callback_query", {})
         if owned(callback.get("message", {}), owner, callback.get("from")):
@@ -292,22 +311,31 @@ def cycle(store, owner):
                 pass
     while True:
         with store.transaction(write=False) as con:
-            item = next(iter(Store.get(con, "state")["data"].get("queue", [])), None)
+            item = next(iter(store.get(con, "state")["data"].get("queue", [])), None)
         if not item:
             break
         params = {"chat_id": owner, "text": item["text"]}
         if item.get("markup"):
             params["reply_markup"] = json.dumps(item["markup"], ensure_ascii=False)
         msg = legacy.api("sendMessage", **params)
-        with store.transaction() as con:
-            record = Store.get(con, "state")
-            state = record["data"]
-            state["queue"].pop(0)
-            if item.get("survey"):
-                state["surveys"][item["survey"]].setdefault("messages", []).append(msg["message_id"])
-            if item.get("outbox") and not any(x.get("outbox") == item["outbox"] for x in state["queue"]):
-                state.setdefault("outbox_seen", []).append(item["outbox"])
-            Store.put(con, "state", record["rev"], state)
+        for attempt in range(5):
+            try:
+                with store.transaction() as con:
+                    record = store.get(con, "state")
+                    state = record["data"]
+                    queue = state.get("queue", [])
+                    if not queue or queue[0] != item:
+                        break
+                    queue.pop(0)
+                    if item.get("survey"):
+                        state["surveys"][item["survey"]].setdefault("messages", []).append(msg["message_id"])
+                    if item.get("outbox") and not any(x.get("outbox") == item["outbox"] for x in queue):
+                        state.setdefault("outbox_seen", []).append(item["outbox"])
+                    store.put(con, "state", record["rev"], state)
+                break
+            except Conflict:
+                if attempt == 4:
+                    raise
 
 
 def run(store, owner):
