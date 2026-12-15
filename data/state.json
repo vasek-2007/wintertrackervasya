@@ -95,12 +95,6 @@
   },
   "queue": [
     {
-      "text": "Записала за 15.12: настроение 4, энергия 4, витамины да",
-      "markup": null,
-      "survey": null,
-      "outbox": null
-    },
-    {
       "text": "Сохранила во входящих.",
       "markup": null,
       "survey": null,
