@@ -385,6 +385,9 @@ def log_inbox(day, when, text, photo):
         fh.write(line + "\n")
 
 
+import life_commands
+
+
 def main():
     if not TOKEN:
         print("BOT_TOKEN не задан")
@@ -392,6 +395,9 @@ def main():
     state = load(STATE_F, {"offset": 0, "chat_id": None, "last_prompt": "", "seen": []})
     days_doc = load(DAYS_F, {"days": {}})
     days = days_doc["days"]
+    life_path = DAYS_F.parent / "life.json"
+    life = load(life_path, {"tasks": [], "goals": [], "notes": [], "settings": {}})
+    life_before = json.dumps(life, sort_keys=True)
     before = json.dumps(days, sort_keys=True)
 
     for u in api("getUpdates", offset=state["offset"], timeout=0, allowed_updates=json.dumps(["message", "callback_query"])):
@@ -421,6 +427,8 @@ def main():
             continue
         if text.startswith(("/ask", "/опрос")):
             send(chat["id"], "Добрый вечер ♡ Пришли скрины за сегодня: Mi Fitness и FatSecret (и тренировку, если была). Отметки дня на сайте.")
+            continue
+        if life_commands.handle(text, life, lambda reply: send(chat["id"], reply), when.date()):
             continue
         photo = download_photo(msg, f"{base_day.isoformat()}_{uid}")
         day, fields, got = parse(text, base_day) if text else (base_day, {}, [])
@@ -462,6 +470,8 @@ def main():
     if json.dumps(days, sort_keys=True) != before:
         days_doc["updated"] = now.isoformat(timespec="seconds")
         save(DAYS_F, days_doc)
+    if json.dumps(life, sort_keys=True) != life_before:
+        save(life_path, life)
     save(STATE_F, state)
 
 
