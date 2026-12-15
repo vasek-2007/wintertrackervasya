@@ -1,0 +1,320 @@
+"""Telegram polling for the unified database. Run exactly one poller per token."""
+from datetime import datetime, time as at, timedelta
+import hashlib
+import json
+import os
+import time
+from uuid import uuid4
+
+import tracker_bot as legacy
+from life_core import eligible, complete, local_now, missing, plan, reply_date, report_for, resting, SURVEY
+from life_google import read as google_read
+
+MENU = [["План", "Задачи"], ["Добавить задачу", "Создать цель"], ["Заметка", "Опрос"], ["Отчёт", "Посещаемость"]]
+
+
+def owned(message, owner, sender=None):
+    chat = message.get("chat", {})
+    return chat.get("type") == "private" and chat.get("id") == owner and (
+        sender or message.get("from", {})).get("id") == owner
+
+
+def enqueue(state, text, markup=None, survey=None, outbox=None):
+    for i in range(0, len(text), 3800):
+        state.setdefault("queue", []).append({"text": text[i:i + 3800],
+                                               "markup": markup if i == 0 else None,
+                                               "survey": survey, "outbox": outbox})
+
+
+def survey(iso, days, state, reminder=False):
+    record = state.setdefault("surveys", {}).setdefault(iso, {})
+    if record.get("skipped"):
+        return
+    keys = missing(days.get(iso, {}))
+    if not keys:
+        return
+    buttons = [[{"text": "Пропустить", "callback_data": f"skip:{iso}"},
+                {"text": "Через час", "callback_data": f"later:{iso}"}]]
+    for key, short in (("mood","m"), ("energy","e"), ("vitamins","v")):
+        if key in keys:
+            options = range(1, 6) if short != "v" else (0, 1)
+            buttons.append([{"text": f"{SURVEY[key]} · {('да' if value else 'нет') if short == 'v' else value}",
+                             "callback_data": f"{short}:{iso}:{value}"} for value in options])
+    prefix = "Можно дописать за" if reminder else "Опрос за"
+    enqueue(state, f"{prefix} {iso}\nОсталось: {', '.join(SURVEY[k] for k in keys)}.\n"
+            "Ответь на это сообщение. Например: настроение 4, энергия 3, шаги 5200. "
+            "Для итогов напиши «заметка: …». Если тренировки не было, напиши «без тренировки».",
+            {"inline_keyboard": buttons}, survey=iso)
+
+
+def plan_message(tasks):
+    return "План дня\n" + ("\n".join(f"• {t['title']} · {t.get('minutes', 15)} мин" for t in tasks)
+                           if tasks else "На сегодня можно оставить свободное время.")
+
+
+def task_buttons(tasks):
+    return {"inline_keyboard": [[{"text": "✓ " + t["title"][:45], "callback_data": "done:" + t["id"][:16]}]
+                                for t in tasks[:12]]}
+
+
+def process(update, owner, life, health, study, state):
+    cb = update.get("callback_query")
+    now = local_now(life)
+    day = now.date()
+    tasks = life["tasks"]
+    if cb:
+        if not owned(cb.get("message", {}), owner, cb.get("from")):
+            return
+        action, _, value = cb.get("data", "").partition(":")
+        if action in ("skip", "later") and value in state.get("surveys", {}):
+            record = state["surveys"][value]
+            if action == "skip":
+                record["skipped"] = True
+                enqueue(state, f"Опрос за {value} пропущен.")
+            else:
+                record["snooze"] = (now + timedelta(hours=1)).isoformat()
+                enqueue(state, "Напомню через час.")
+        elif action == "done":
+            matches = [t for t in tasks if eligible(t, day) and t["id"].startswith(value)] if value else []
+            if len(matches) == 1:
+                complete(matches[0], day)
+                enqueue(state, f"Готово · {matches[0]['title']}")
+        elif action == "lesson":
+            lesson_id, _, status = value.partition(":")
+            lesson = next((l for l in study.get("lessons", []) if l["id"] == lesson_id), None)
+            if lesson and status in {"went", "missed", "sick"}:
+                lesson["status"] = status
+                enqueue(state, "Посещаемость сохранена.")
+        elif action in {"m", "e", "s", "v", "f", "d"}:
+            legacy.handle_callback(cb, health, owner)
+        return
+    msg = update.get("message", {})
+    if not owned(msg, owner):
+        return
+    when = datetime.fromtimestamp(msg["date"], now.tzinfo)
+    content = (msg.get("text") or msg.get("caption") or "").strip()
+    if content in ("/start", "/help"):
+        keyboard = [row.copy() for row in MENU]
+        url = os.getenv("MINI_APP_URL")
+        if url and url.startswith("https://"):
+            enqueue(state, "Персональный план и трекеры",
+                    {"inline_keyboard": [[{"text": "Открыть vdvasina life", "web_app": {"url": url}}]]})
+        enqueue(state, "Можно написать мысль, прислать скриншот или выбрать действие.",
+                {"keyboard": keyboard, "resize_keyboard": True})
+        return
+    if content in ("План", "/plan", "/план", "Задачи"):
+        selected = plan(life, day, health.get(day.isoformat()))
+        if content == "Задачи":
+            selected = [t for t in tasks if not t.get("done") and t.get("status") not in ("cancelled", "delegated")][:12]
+        enqueue(state, plan_message(selected), task_buttons(selected))
+        return
+    if content in ("Отчёт", "/отчет", "/отчёт"):
+        report = report_for(life, health, study, day, 7)
+        enqueue(state, f"Последние 7 дней\nВыполнено задач: {report['completions']}\n"
+                       f"Тренировок: {report['workouts']}\nЗанятий посещено: {report['attended']}\n"
+                       f"Задач для пересмотра: {len(report['review'])}")
+        return
+    if content in ("Опрос", "/ask", "/опрос"):
+        survey(day.isoformat(), health, state)
+        return
+    choices = {"Добавить задачу": "task", "Создать цель": "goal", "Заметка": "note"}
+    if content in choices:
+        state["compose"] = choices[content]
+        enqueue(state, "Напиши текст одним сообщением.")
+        return
+    if content == "/cancel":
+        state.pop("compose", None)
+        return
+    aliases = {"/task": "task", "/задача": "task", "/goal": "goal", "/цель": "goal", "/note": "note", "/мысль": "note"}
+    cmd, _, tail = content.partition(" ")
+    kind = aliases.get(cmd)
+    if kind is None and content and not cmd.startswith("/"):
+        kind = state.pop("compose", None)
+        tail = content
+    if kind and not tail:
+        state["compose"] = kind
+        enqueue(state, "Напиши текст одним сообщением.")
+        return
+    if kind and tail:
+        new_id = str(uuid4())
+        if kind == "task":
+            head, _, candidate = tail.rpartition(" ")
+            from life_core import as_date
+            deadline = candidate if head and as_date(candidate) else ""
+            tasks.append({"id": new_id, "title": head if deadline else tail, "deadline": deadline,
+                          "done": False, "minutes": 15, "lead": 3, "created": day.isoformat()})
+        elif kind == "goal":
+            life["goals"].append({"id": new_id, "title": tail, "status": "Активная", "steps": [],
+                                  "history": [{"date": day.isoformat(), "action": "Создана"}]})
+        else:
+            life["notes"].append({"id": new_id, "value": tail, "date": day.isoformat(), "kind": "inbox"})
+        enqueue(state, "Сохранила.")
+        return
+    if cmd in ("/done", "/готово") and tail:
+        matches = [t for t in tasks if not t.get("done") and t["id"].startswith(tail)]
+        if len(matches) == 1:
+            complete(matches[0], day)
+            enqueue(state, "Готово · " + matches[0]["title"])
+        else:
+            enqueue(state, "Выбери задачу кнопкой «Задачи».")
+        return
+    # Attendance uses the same lesson records edited in the Mini App.
+    if content in ("Посещаемость", "/посещение"):
+        subjects = {s["id"]: s["name"] for s in study.get("subjects", [])}
+        lessons = [l for l in study.get("lessons", []) if l["date"] == day.isoformat()]
+        for lesson in lessons:
+            label = f"{lesson.get('start', '')} · {subjects.get(lesson['subj'], 'Занятие')}"
+            enqueue(state, label, {"inline_keyboard":[[
+                {"text": caption, "callback_data": f"lesson:{lesson['id']}:{status}"}
+                for status, caption in (("went","Была"),("missed","Пропуск"),("sick","Болела"))]]})
+        if not lessons:
+            enqueue(state, "На сегодня занятий нет.")
+        return
+    if cmd == "/посещение":
+        lesson_id, _, status = tail.partition(" ")
+        choices = {"была": "went", "пропуск": "missed", "болела": "sick", "снять": ""}
+        lesson = next((l for l in study.get("lessons", []) if l["id"] == lesson_id), None)
+        if lesson and status in choices:
+            lesson["status"] = choices[status]
+            enqueue(state, "Посещаемость сохранена.")
+        else:
+            enqueue(state, "Формат: /посещение ID была|пропуск|болела|снять")
+        return
+    base, parse_text = reply_date(msg, when.date(), state.get("surveys", {}))
+    target, fields, _ = legacy.parse(parse_text, base)
+    if parse_text.strip() in ("без тренировки", "тренировки не было"):
+        fields["workout_logged"] = True
+    if fields.get("workouts"):
+        fields["workout_logged"] = True
+    stamp = str(update["update_id"])
+    photo = legacy.download_photo(msg, f"{target.isoformat()}_{stamp}")
+    legacy.log_inbox(target, when, content, photo)
+    if not fields or photo:
+        life["notes"].append({"id": f"telegram-{stamp}", "value": content or "Скриншот из Telegram",
+                              "date": target.isoformat(), "kind": "inbox",
+                              **({"attachment": photo.name} if photo else {})})
+    if fields:
+        legacy.merge(health, target, fields)
+        enqueue(state, legacy.summary(target, health[target.isoformat()]))
+    else:
+        enqueue(state, "Сохранила во входящих.")
+
+
+def schedule(life, health, study, state, now, calendar):
+    day = now.date()
+    iso = day.isoformat()
+    cfg = life["settings"]
+    if not cfg.get("notifications", True) or resting(cfg, day):
+        return
+    if now.isoweekday() not in cfg.get("notification_days", list(range(1, 8))):
+        return
+    for kind, default in (("morning", "10:00"), ("evening", "23:00")):
+        if cfg.get(kind + "_enabled", True) is False:
+            continue
+        ready = now.time() >= at.fromisoformat(cfg.get(kind) or default)
+        if not ready or state.get("life_" + kind) == iso:
+            continue
+        if kind == "morning":
+            if now.time() >= at.fromisoformat(cfg.get("evening") or "23:00"):
+                continue
+            from life_server import agenda
+            selection = agenda(life, health, study, calendar, day)["tasks"]
+            enqueue(state, plan_message(selection), task_buttons(selection))
+            for task in selection:
+                task["last_suggested"] = iso
+            yesterday = (day - timedelta(days=1)).isoformat()
+            if yesterday in state.get("surveys", {}) and not state["surveys"][yesterday].get("snooze"):
+                survey(yesterday, health, state, reminder=True)
+        else:
+            survey(iso, health, state)
+            for name, enabled, length in (
+                ("неделю", cfg.get("weekly", True) and now.weekday() == 6, 7),
+                ("месяц", cfg.get("monthly", True) and (day + timedelta(days=1)).day == 1, day.day),
+            ):
+                if enabled:
+                    report = report_for(life, health, study, day, length)
+                    enqueue(state, f"Итоги за {name}\nВыполнено задач: {report['completions']}\n"
+                                   f"Тренировок: {report['workouts']}\nЗанятий посещено: {report['attended']}\n"
+                                   f"Задач для пересмотра: {len(report['review'])}")
+                    if name == "неделю":
+                        monday = day + timedelta(days=1)
+                        from life_server import week_plan
+                        week = week_plan(life, health, study, calendar, monday)
+                        suggested = [t["id"] for slot in week for t in slot["tasks"]]
+                        life.setdefault("weekly_suggestions", {})[monday.isoformat()] = suggested
+                        lines = [slot["date"] + " · " + ", ".join(t["title"] for t in slot["tasks"])
+                                 for slot in week if slot["tasks"]]
+                        if lines:
+                            enqueue(state, "Предложение на следующую неделю\n" + "\n".join(lines))
+        state["life_" + kind] = iso
+    for key, record in state.get("surveys", {}).items():
+        if record.get("snooze") and datetime.fromisoformat(record["snooze"]) <= now:
+            record.pop("snooze")
+            survey(key, health, state, reminder=True)
+
+
+def cycle(store, owner):
+    from life_server import Store
+    with store.transaction(write=False) as con:
+        old_state = Store.get(con, "state")["data"]
+        initial_life = Store.get(con, "life")["data"]
+    updates = legacy.api("getUpdates", offset=old_state.get("offset", 0), timeout=0,
+                         allowed_updates=json.dumps(["message", "callback_query"]))
+    calendar, _ = google_read(local_now(initial_life))
+    # Each acknowledged offset and corresponding change commit together.
+    with store.transaction() as con:
+        records = {name: Store.get(con, name) for name in ("life", "days", "study", "state")}
+        life, days, study, state = (r["data"] for r in records.values())
+        health = days["days"]
+        for update in updates:
+            uid = update["update_id"]
+            if uid < state.get("offset", 0):
+                continue
+            process(update, owner, life, health, study, state)
+            state["offset"] = uid + 1
+        now = local_now(life)
+        legacy.sync_study(health, now.date(), study)
+        schedule(life, health, study, state, now, calendar)
+        old_queue = state.get("queue", [])
+        for file in sorted(legacy.OUTBOX.glob("*.md")):
+            raw = file.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            if digest not in state.setdefault("outbox_seen", []) and not any(x.get("outbox") == digest for x in old_queue):
+                enqueue(state, raw.decode("utf-8").strip(), outbox=digest)
+        for name, record in records.items():
+            Store.put(con, name, record["rev"], record["data"])
+    for update in updates:
+        callback = update.get("callback_query", {})
+        if owned(callback.get("message", {}), owner, callback.get("from")):
+            try:
+                legacy.api("answerCallbackQuery", callback_query_id=callback["id"])
+            except (OSError, RuntimeError):
+                pass
+    while True:
+        with store.transaction(write=False) as con:
+            item = next(iter(Store.get(con, "state")["data"].get("queue", [])), None)
+        if not item:
+            break
+        params = {"chat_id": owner, "text": item["text"]}
+        if item.get("markup"):
+            params["reply_markup"] = json.dumps(item["markup"], ensure_ascii=False)
+        msg = legacy.api("sendMessage", **params)
+        with store.transaction() as con:
+            record = Store.get(con, "state")
+            state = record["data"]
+            state["queue"].pop(0)
+            if item.get("survey"):
+                state["surveys"][item["survey"]].setdefault("messages", []).append(msg["message_id"])
+            if item.get("outbox") and not any(x.get("outbox") == item["outbox"] for x in state["queue"]):
+                state.setdefault("outbox_seen", []).append(item["outbox"])
+            Store.put(con, "state", record["rev"], state)
+
+
+def run(store, owner):
+    while True:
+        try:
+            cycle(store, owner)
+        except Exception as error:
+            # URLs and remote exception bodies can contain credentials.
+            print(f"Telegram cycle: {type(error).__name__}", flush=True)
+        time.sleep(20)

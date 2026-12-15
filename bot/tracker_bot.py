@@ -275,16 +275,17 @@ def parse(text, default_day):
 STUDY_URL = "https://raw.githubusercontent.com/vasek-2007/study-tracker/main/index.html"
 
 
-def sync_study(days, today):
+def sync_study(days, today, study=None):
     """Берёт посещаемость из трекера учёбы и ставит отметку учёбы за дни, где её не ставили руками."""
-    try:
-        with urllib.request.urlopen(STUDY_URL, timeout=30) as r:
-            html = r.read().decode("utf-8")
-        st = json.loads(re.search(r'<script type="application/json" id="state">(.*?)</script>', html, re.S).group(1))
-        lessons = st.get("lessons", [])
-    except Exception as e:
-        print("study sync:", e)
-        return
+    if study is None:
+        try:
+            with urllib.request.urlopen(STUDY_URL, timeout=30) as r:
+                html = r.read().decode("utf-8")
+            study = json.loads(re.search(r'<script type="application/json" id="state">(.*?)</script>', html, re.S).group(1))
+        except (OSError, ValueError, AttributeError) as error:
+            print("study sync:", type(error).__name__)
+            return
+    lessons = study.get("lessons", [])
     by = {}
     for l in lessons:
         by.setdefault(l.get("date"), []).append(l.get("status") or "")
@@ -393,7 +394,11 @@ def main():
     if not TOKEN:
         print("BOT_TOKEN не задан")
         sys.exit(1)
+    owner = int(os.environ.get("TELEGRAM_OWNER_ID", "0"))
+    if owner <= 0:
+        sys.exit("TELEGRAM_OWNER_ID не задан")
     state = load(STATE_F, {"offset": 0, "chat_id": None, "last_prompt": "", "seen": []})
+    state["chat_id"] = owner
     days_doc = load(DAYS_F, {"days": {}})
     days = days_doc["days"]
     life_path = DAYS_F.parent / "life.json"
@@ -409,16 +414,15 @@ def main():
         state["seen"] = (state["seen"] + [uid])[-300:]
         cb = u.get("callback_query")
         if cb:
-            if state["chat_id"] and cb["message"]["chat"]["id"] == state["chat_id"]:
+            if (cb.get("message", {}).get("chat", {}).get("type") == "private"
+                    and cb["message"]["chat"]["id"] == owner and cb.get("from", {}).get("id") == owner):
                 handle_callback(cb, days, state["chat_id"])
             continue
         msg = u.get("message")
         if not msg:
             continue
         chat = msg["chat"]
-        if state["chat_id"] is None and chat.get("type") == "private":
-            state["chat_id"] = chat["id"]  # первый, кто написал боту, считается владельцем
-        if chat["id"] != state["chat_id"]:
+        if chat.get("type") != "private" or chat["id"] != owner or msg.get("from", {}).get("id") != owner:
             continue
         when = datetime.datetime.fromtimestamp(msg["date"], TZ)
         base_day = when.date() + datetime.timedelta(days=1) if when.hour >= DAY_ROLLS_AT else when.date()

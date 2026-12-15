@@ -1,0 +1,70 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.LIFE_CHROMIUM || undefined,headless:true,args:['--disable-dev-shm-usage']});
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ try {
+ const errors=[];
+ mobile.on('pageerror',e=>errors.push(String(e)));
+ await mobile.route('https://telegram.org/**',r=>r.abort());
+ const url=process.env.LIFE_TEST_URL || 'http://127.0.0.1:8765/life/';
+ await mobile.goto(url);
+ await mobile.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
+ if(process.env.LIFE_SCREENSHOTS) await mobile.screenshot({path:process.env.LIFE_SCREENSHOTS+'/mobile.png',fullPage:true});
+ assert(await mobile.locator('body').evaluate(e=>e.scrollWidth<=390));
+ await mobile.getByRole('button',{name:'Не знаю, с чего начать'}).click();
+ await mobile.getByRole('dialog',{name:'Один маленький шаг'}).waitFor();
+ await mobile.getByRole('button',{name:'Закрыть'}).click();
+ await mobile.getByRole('button',{name:'Добавить',exact:true}).click();
+ await mobile.getByRole('button',{name:'Задачу',exact:true}).click();
+ const title='Проверка задачи '+Date.now();
+ await mobile.getByLabel('Задача',{exact:true}).fill(title);
+ await mobile.getByLabel('Длительность, мин').fill('8');
+ await mobile.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await mobile.getByRole('dialog').waitFor({state:'hidden'});
+ await mobile.getByRole('button',{name:'Задачи',exact:true}).click();
+ await mobile.getByText(title,{exact:true}).waitFor();
+ const task=mobile.locator('article').filter({hasText:title});
+ await task.getByRole('button',{name:'✓'}).click();
+ await mobile.locator('article.complete').getByText(title,{exact:true}).waitFor();
+ await mobile.getByRole('button',{name:'Ещё',exact:true}).click();
+ await mobile.getByRole('button',{name:'Входящие',exact:true}).click();
+ await mobile.getByRole('button',{name:'Добавить скриншот'}).click();
+ const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==','base64');
+ await mobile.locator('[name=image]').setInputFiles({name:'pixel.png',mimeType:'image/png',buffer:image});
+ await mobile.getByRole('dialog').getByRole('button',{name:'Сохранить'}).click();
+ await mobile.getByRole('dialog').waitFor({state:'hidden'});
+ await mobile.getByRole('button',{name:'Открыть скриншот'}).first().click();
+ await mobile.getByRole('img',{name:'Скриншот из входящих'}).waitFor();
+ await mobile.getByRole('button',{name:'Закрыть'}).click();
+ await mobile.getByRole('button',{name:'Ещё',exact:true}).click();
+ await mobile.getByRole('button',{name:'Трекеры',exact:true}).click();
+ await mobile.getByRole('heading',{name:'Зимний трекер'}).waitFor();
+ for(const tab of ['Графики','Привычки','Тренировки','Похудение','Отчёты','Сегодня']){
+   await mobile.locator('#tracker').getByRole('link',{name:tab,exact:true}).click();
+   assert.equal(await mobile.locator('#tracker').getByRole('link',{name:tab,exact:true}).getAttribute('aria-current'),'page');
+ }
+ await mobile.getByRole('button',{name:'Редактировать показатели'}).click();
+ await mobile.getByRole('dialog').locator('select[name=vitamins]').selectOption('true');
+ await mobile.getByRole('dialog').getByRole('button',{name:'Сохранить'}).click();
+ await mobile.getByRole('dialog').waitFor({state:'hidden'});
+ await mobile.getByRole('button',{name:'Учёба',exact:true}).click();
+ await mobile.locator('#tracker').getByRole('heading',{name:/Учёба/}).first().waitFor();
+ for(const tab of ['Календарь','Экзамены и КР','Пропуски','Предметы','Сегодня'])
+   await mobile.locator('#tracker').getByRole('button',{name:tab,exact:true}).click();
+ assert.equal(await mobile.locator('iframe').count(),0);
+ const first=(await (await mobile.request.get(url.replace('/life/','/api/app'))).json()).docs.life;
+ const changed=structuredClone(first);
+ changed.data.settings.smoke=title;
+ assert.equal((await mobile.request.put(url.replace('/life/','/api/life'),{data:changed})).status(),200);
+ assert.equal((await mobile.request.put(url.replace('/life/','/api/life'),{data:first})).status(),409);
+ assert.deepEqual(errors,[]);
+ const desktop=await browser.newPage({viewport:{width:1440,height:950}});
+ await desktop.route('https://telegram.org/**',r=>r.abort());
+ await desktop.goto(url);
+ await desktop.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
+ if(process.env.LIFE_SCREENSHOTS) await desktop.screenshot({path:process.env.LIFE_SCREENSHOTS+'/desktop.png',fullPage:true});
+ assert(await desktop.getByText('Витамины · да',{exact:true}).isVisible());
+ console.log('Mobile and desktop Chromium: task lifecycle, starter, vitamin sync, screenshot upload and reload, both native trackers, all tracker tabs and HTTP conflict passed.');
+ } finally {await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

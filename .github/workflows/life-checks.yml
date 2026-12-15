@@ -1,0 +1,41 @@
+name: vdvasina life checks
+
+on:
+  push:
+    branches: [vdvasina-life]
+    paths: ['life/**', 'bot/**', 'data/**', '.github/workflows/life-checks.yml']
+  pull_request:
+    paths: ['life/**', 'bot/**', 'data/**', '.github/workflows/life-checks.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m unittest discover -s bot -v
+      - run: node --check life/app.js && node --check life/trackers.js && node --check life/github-storage.js
+      - run: npm install --no-save --no-audit playwright-core@1.58.2
+      - run: npx playwright-core install --with-deps chromium
+      - run: |
+          python bot/life_server.py --preview &
+          preview_pid=$!
+          trap 'kill "$preview_pid"' EXIT
+          for i in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:8765/api/app > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          node life/check-ui.cjs
+          node life/check-github-ui.cjs

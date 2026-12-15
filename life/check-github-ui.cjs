@@ -1,0 +1,95 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {createHash}=require('node:crypto');
+
+const url='https://vasek-2007.github.io/vdvasina-life/life/';
+const secret='local-test-placeholder';
+const docs=Object.fromEntries(['life','study','days'].map(name=>[
+  'data/'+name+'.json',JSON.parse(readFileSync(join(__dirname,'..','data',name+'.json'),'utf8'))
+]));
+const sha=bytes=>createHash('sha1').update(bytes).digest('hex');
+const bytes=value=>Buffer.from(JSON.stringify(value));
+let conflict=false;
+let writes=0;
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.LIFE_CHROMIUM||undefined,headless:true});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(String(error)));
+    await page.route('https://telegram.org/**', route=>route.abort());
+    await page.route(url+'**',async route=>{
+      const path=new URL(route.request().url()).pathname;
+      const name=path.split('/').pop()||'index.html';
+      const types={html:'text/html',css:'text/css',js:'text/javascript'};
+      const kind=types[name.split('.').pop()];
+      if(!kind)return route.abort();
+      await route.fulfill({contentType:kind+'; charset=utf-8',body:readFileSync(join(__dirname,name))});
+    });
+    await page.route('https://api.github.com/**',async route=>{
+      const request=route.request();
+      const requestUrl=new URL(request.url());
+      const prefix='/repos/vasek-2007/wintertrackervasya/contents/';
+      assert(requestUrl.pathname.startsWith(prefix));
+      assert.equal(request.headers().authorization,'Bearer '+secret);
+      const path=requestUrl.pathname.slice(prefix.length);
+      const current=bytes(docs[path]);
+      if(request.method()==='GET') {
+        assert.equal(requestUrl.searchParams.get('ref'),'vdvasina-life');
+        return route.fulfill({json:{sha:sha(current),content:current.toString('base64')}});
+      }
+      const body=request.postDataJSON();
+      assert.equal(body.branch,'vdvasina-life');
+      assert.equal(body.sha,sha(current));
+      if(conflict)return route.fulfill({status:409,json:{message:'conflict'}});
+      const replacement=Buffer.from(body.content,'base64');
+      assert(!replacement.includes(secret));
+      docs[path]=JSON.parse(replacement);
+      writes++;
+      return route.fulfill({json:{content:{sha:sha(bytes(docs[path]))}}});
+    });
+
+    await page.goto(url);
+    await page.getByLabel('Ключ GitHub',{exact:true}).fill(secret);
+    await page.getByRole('button',{name:'Сохранить ключ'}).click();
+    await page.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
+    assert.equal(writes,0);
+    await page.getByRole('button',{name:'Цели',exact:true}).click();
+    await page.getByRole('button',{name:'Новая цель'}).click();
+    await page.getByLabel('Название',{exact:true}).fill('Регулярные публикации');
+    await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();
+    await page.getByRole('dialog').waitFor({state:'hidden'});
+    await page.getByText('Регулярные публикации',{exact:true}).waitFor();
+    assert.equal(writes,1);
+    assert(docs['data/life.json'].goals.some(goal=>goal.title==='Регулярные публикации'));
+
+    await page.reload();
+    await page.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Ключ GitHub',{exact:true}).count(),0);
+    await page.getByRole('button',{name:'Цели',exact:true}).click();
+    await page.getByText('Регулярные публикации',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Новая цель'}).click();
+    await page.getByLabel('Название',{exact:true}).fill('Конкурентная запись');
+    conflict=true;
+    await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();
+    await page.getByRole('status').getByText(/В GitHub уже есть изменения/).waitFor();
+    assert.equal(writes,1);
+    assert(!docs['data/life.json'].goals.some(goal=>goal.title==='Конкурентная запись'));
+    await page.getByRole('button',{name:'Закрыть',exact:true}).click();
+    await page.getByRole('button',{name:'Черновик',exact:true}).waitFor();
+    await page.evaluate(value=>{
+      localStorage.removeItem('vdvasina-life.github-key');
+      localStorage.setItem('gh-tok',value);
+    },secret);
+    await page.reload();
+    await page.getByRole('heading',{name:'Сегодня',exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Ключ GitHub',{exact:true}).count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('GitHub Pages mode: credential remembered, branch and SHA enforced, goal persisted, conflict retained as draft.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error=>{console.error(error);process.exitCode=1;});
