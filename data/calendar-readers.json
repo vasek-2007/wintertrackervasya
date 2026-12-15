@@ -1,0 +1,17 @@
+{
+  "readers": [
+    {
+      "id": "48b0a668-0bfc-4fd0-ab9e-6d5d718d5565",
+      "key": {
+        "alg": "RSA-OAEP-256",
+        "e": "AQAB",
+        "ext": true,
+        "key_ops": [
+          "encrypt"
+        ],
+        "kty": "RSA",
+        "n": "utOpkb-COD3aYLli-eCEtS8K215InmC202qF7PD83I7VuJoUViTtHiDlfRKqOyCREUgIyMBaNTfb-hl_diFCKdL51LqoQeFqEtbKFZ5YNsdEznLsoWN5A2ZOMnkIH1lKQ3diR1jE9FwphNQ_zz3HFqtrx5LF_Unpw1LZNydlP_-Pt5LCThCD_9mc8JKxl7XHjz_owfJUXta1Q34ZVnmGCrFZ5fZHAGdzZZWH4IzShEQiCeUpa6hvBJX9Qq0yEc5wnFM_2uu50YIY7HC9Yq-SkAaescKfHRn96uyMH7DCHYUprXDgJBYLNYmuwUOxHD2hG7WtTObJ4CrRl5mCdpiunw"
+      }
+    }
+  ]
+}
