@@ -2,7 +2,7 @@
   "chat_id": 871919305,
   "last_prompt": "2026-12-14",
   "last_week": "2026-12-06",
-  "offset": 565254491,
+  "offset": 565254497,
   "seen": [
     565254405,
     565254406,
@@ -92,6 +92,31 @@
       ]
     }
   },
-  "queue": [],
+  "queue": [
+    {
+      "text": "Записала за 15.12: настроение 4, энергия 4, витамины да",
+      "markup": null,
+      "survey": null,
+      "outbox": null
+    },
+    {
+      "text": "Сохранила во входящих.",
+      "markup": null,
+      "survey": null,
+      "outbox": null
+    },
+    {
+      "text": "Сохранила во входящих.",
+      "markup": null,
+      "survey": null,
+      "outbox": null
+    },
+    {
+      "text": "Сохранила во входящих.",
+      "markup": null,
+      "survey": null,
+      "outbox": null
+    }
+  ],
   "life_evening": "2026-12-15"
 }

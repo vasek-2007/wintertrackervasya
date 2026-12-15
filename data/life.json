@@ -1,7 +1,29 @@
 {
   "tasks": [],
   "goals": [],
-  "notes": [],
+  "notes": [
+    {
+      "id": "telegram-565254494",
+      "value": "Скриншот из Telegram",
+      "date": "2026-12-15",
+      "kind": "inbox",
+      "attachment": "2026-12-15_565254494.jpg"
+    },
+    {
+      "id": "telegram-565254495",
+      "value": "Скриншот из Telegram",
+      "date": "2026-12-15",
+      "kind": "inbox",
+      "attachment": "2026-12-15_565254495.jpg"
+    },
+    {
+      "id": "telegram-565254496",
+      "value": "Скриншот из Telegram",
+      "date": "2026-12-15",
+      "kind": "inbox",
+      "attachment": "2026-12-15_565254496.jpg"
+    }
+  ],
   "settings": {
     "morning": "10:00",
     "evening": "23:00",

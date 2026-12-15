@@ -1,363 +1,371 @@
 {
- "days": {
-  "2026-09-11": {
-   "drivers": [],
-   "energy": 3,
-   "feelings": [],
-   "mood": 4,
-   "study": "attended",
-   "vitamins": true,
-   "workouts": []
-  },
-  "2026-11-10": {
-   "drivers": [],
-   "feelings": [],
-   "weight": 74.6,
-   "workouts": []
-  },
-  "2026-11-12": {
-   "drivers": [],
-   "energy": 2,
-   "feelings": [],
-   "mood": 4,
-   "workouts": []
-  },
-  "2026-11-23": {
-   "drivers": [],
-   "feelings": [],
-   "study": "missed",
-   "study_src": "auto",
-   "workouts": [
-    {
-     "feel": "нормально",
-     "min": 80,
-     "muscles": [
-      "ноги",
-      "ягодицы",
-      "спина",
-      "руки",
-      "плечи"
-     ],
-     "type": "фулбади"
+  "days": {
+    "2026-09-11": {
+      "drivers": [],
+      "energy": 3,
+      "feelings": [],
+      "mood": 4,
+      "study": "attended",
+      "vitamins": true,
+      "workouts": []
+    },
+    "2026-11-10": {
+      "drivers": [],
+      "feelings": [],
+      "weight": 74.6,
+      "workouts": []
+    },
+    "2026-11-12": {
+      "drivers": [],
+      "energy": 2,
+      "feelings": [],
+      "mood": 4,
+      "workouts": []
+    },
+    "2026-11-23": {
+      "drivers": [],
+      "feelings": [],
+      "study": "missed",
+      "study_src": "auto",
+      "workouts": [
+        {
+          "feel": "нормально",
+          "min": 80,
+          "muscles": [
+            "ноги",
+            "ягодицы",
+            "спина",
+            "руки",
+            "плечи"
+          ],
+          "type": "фулбади"
+        }
+      ]
+    },
+    "2026-11-24": {
+      "drivers": [],
+      "feelings": [],
+      "study": "skip",
+      "study_src": "auto",
+      "workouts": []
+    },
+    "2026-11-25": {
+      "drivers": [],
+      "feelings": [],
+      "study": "skip",
+      "study_src": "auto",
+      "workouts": []
+    },
+    "2026-11-27": {
+      "drivers": [],
+      "feelings": [],
+      "study": "skip",
+      "study_src": "auto",
+      "workouts": []
+    },
+    "2026-11-28": {
+      "drivers": [],
+      "feelings": [],
+      "study": "skip",
+      "study_src": "auto",
+      "workouts": []
+    },
+    "2026-11-30": {
+      "bed": "07:04",
+      "burn": 532,
+      "c": 168,
+      "drivers": [],
+      "f": 40,
+      "feelings": [],
+      "kcal": 1326,
+      "p": 76,
+      "sleepH": 3.25,
+      "steps": 4689,
+      "study": "attended",
+      "study_src": "auto",
+      "wake": "15:42",
+      "workouts": []
+    },
+    "2026-12-01": {
+      "bed": "21:51",
+      "burn": 518,
+      "c": 196,
+      "drivers": [],
+      "f": 60,
+      "feelings": [],
+      "kcal": 1853,
+      "p": 83,
+      "sleepH": 9.7,
+      "steps": 7824,
+      "study": "attended",
+      "study_src": "auto",
+      "wake": "07:33",
+      "workouts": []
+    },
+    "2026-12-02": {
+      "bed": "00:29",
+      "burn": 306,
+      "c": 194,
+      "drivers": [
+        "люди"
+      ],
+      "energy": 3,
+      "f": 37,
+      "feelings": [
+        "раздражение",
+        "апатия"
+      ],
+      "kcal": 1399,
+      "mood": 3,
+      "note": "на учебе не была, тяжко энергии нет все бесит. Не была потому что не захотела, надо было",
+      "p": 71,
+      "sleepH": 9.57,
+      "steps": 580,
+      "study": "missed",
+      "study_src": "auto",
+      "vitamins": true,
+      "wake": "10:03",
+      "workouts": []
+    },
+    "2026-12-03": {
+      "bed": "02:43",
+      "burn": 792,
+      "c": 240,
+      "drivers": [],
+      "energy": 5,
+      "f": 93,
+      "feelings": [],
+      "kcal": 2428,
+      "mood": 5,
+      "p": 70,
+      "sleepH": 7.3,
+      "steps": 8857,
+      "study": "skip",
+      "vitamins": true,
+      "wake": "10:01",
+      "workouts": []
+    },
+    "2026-12-04": {
+      "bed": "02:47",
+      "burn": 402,
+      "c": 188,
+      "drivers": [
+        "ничего особенного"
+      ],
+      "energy": 3,
+      "f": 62,
+      "feelings": [],
+      "kcal": 1819,
+      "mood": 4,
+      "p": 125,
+      "sleepH": 7.38,
+      "steps": 1798,
+      "study": "missed",
+      "vitamins": true,
+      "wake": "10:10",
+      "workouts": []
+    },
+    "2026-12-05": {
+      "bed": "03:26",
+      "burn": 787,
+      "c": 166,
+      "drivers": [],
+      "energy": 3,
+      "f": 65,
+      "feelings": [],
+      "kcal": 1785,
+      "mood": 4,
+      "p": 128,
+      "sleepH": 6.6,
+      "steps": 732,
+      "study": "attended",
+      "vitamins": true,
+      "wake": "10:02",
+      "workouts": [
+        {
+          "feel": "тяжело",
+          "min": 86,
+          "muscles": [
+            "ноги",
+            "ягодицы"
+          ],
+          "type": "ноги+ягодицы"
+        }
+      ]
+    },
+    "2026-12-06": {
+      "bed": "04:12",
+      "burn": 490,
+      "c": 212,
+      "drivers": [
+        "люди"
+      ],
+      "energy": 4,
+      "f": 63,
+      "feelings": [
+        "нормально",
+        "радостно"
+      ],
+      "kcal": 1866,
+      "mood": 4,
+      "p": 62,
+      "sleepH": 7.22,
+      "steps": 3947,
+      "study": "skip",
+      "vitamins": true,
+      "workouts": []
+    },
+    "2026-12-07": {
+      "bed": "03:31",
+      "burn": 558,
+      "c": 213,
+      "drivers": [],
+      "energy": 3,
+      "f": 65,
+      "feelings": [
+        "устала",
+        "апатия"
+      ],
+      "kcal": 1768,
+      "mood": 4,
+      "p": 63,
+      "sleepH": 4.22,
+      "steps": 8867,
+      "study": "attended",
+      "vitamins": true,
+      "wake": "07:44",
+      "workouts": []
+    },
+    "2026-12-08": {
+      "bed": "22:27",
+      "burn": 648,
+      "drivers": [
+        "учёба",
+        "люди"
+      ],
+      "energy": 4,
+      "feelings": [
+        "тревожно",
+        "раздражение",
+        "грусть"
+      ],
+      "mood": 1,
+      "sleepH": 9.2,
+      "steps": 7025,
+      "study": "attended",
+      "vitamins": true,
+      "workouts": []
+    },
+    "2026-12-09": {
+      "bed": "00:45",
+      "burn": 692,
+      "c": 190,
+      "drivers": [
+        "учёба",
+        "люди"
+      ],
+      "energy": 2,
+      "f": 65,
+      "feelings": [
+        "раздражение",
+        "грусть",
+        "много переживала",
+        "устала"
+      ],
+      "kcal": 1878,
+      "mood": 1,
+      "p": 100,
+      "sleepH": 5.87,
+      "steps": 10796,
+      "study": "attended",
+      "vitamins": true,
+      "workouts": []
+    },
+    "2026-12-10": {
+      "bed": "01:00",
+      "burn": 446,
+      "c": 205,
+      "drivers": [
+        "люди"
+      ],
+      "energy": 4,
+      "f": 23,
+      "feelings": [
+        "тревожно",
+        "много переживала"
+      ],
+      "kcal": 1234,
+      "mood": 3,
+      "p": 50,
+      "sleepH": 9.38,
+      "steps": 1070,
+      "study": "skip",
+      "vitamins": true,
+      "wake": "10:23",
+      "workouts": []
+    },
+    "2026-12-11": {
+      "bed": "00:55",
+      "burn": 560,
+      "c": 234,
+      "drivers": [],
+      "f": 10,
+      "feelings": [],
+      "kcal": 1250,
+      "p": 62,
+      "sleepH": 8.33,
+      "steps": 9070,
+      "study": "attended",
+      "study_src": "auto",
+      "workouts": []
+    },
+    "2026-12-12": {
+      "bed": "03:47",
+      "burn": 508,
+      "c": 292,
+      "drivers": [],
+      "f": 30,
+      "feelings": [],
+      "kcal": 1776,
+      "p": 86,
+      "sleepH": 6.07,
+      "steps": 1147,
+      "study": "attended",
+      "vitamins": true,
+      "workouts": []
+    },
+    "2026-12-13": {
+      "burn": 604,
+      "c": 197,
+      "drivers": [],
+      "energy": 4,
+      "f": 68,
+      "feelings": [],
+      "kcal": 1780,
+      "mood": 4,
+      "p": 61,
+      "sleepH": 8.2,
+      "steps": 10640,
+      "vitamins": true,
+      "workouts": []
+    },
+    "2026-12-14": {
+      "burn": 318,
+      "drivers": [],
+      "feelings": [],
+      "mood": 4,
+      "steps": 974,
+      "study": "missed",
+      "workouts": []
+    },
+    "2026-12-15": {
+      "workouts": [],
+      "feelings": [],
+      "drivers": [],
+      "mood": 4,
+      "energy": 4,
+      "vitamins": true
     }
-   ]
   },
-  "2026-11-24": {
-   "drivers": [],
-   "feelings": [],
-   "study": "skip",
-   "study_src": "auto",
-   "workouts": []
-  },
-  "2026-11-25": {
-   "drivers": [],
-   "feelings": [],
-   "study": "skip",
-   "study_src": "auto",
-   "workouts": []
-  },
-  "2026-11-27": {
-   "drivers": [],
-   "feelings": [],
-   "study": "skip",
-   "study_src": "auto",
-   "workouts": []
-  },
-  "2026-11-28": {
-   "drivers": [],
-   "feelings": [],
-   "study": "skip",
-   "study_src": "auto",
-   "workouts": []
-  },
-  "2026-11-30": {
-   "bed": "07:04",
-   "burn": 532,
-   "c": 168,
-   "drivers": [],
-   "f": 40,
-   "feelings": [],
-   "kcal": 1326,
-   "p": 76,
-   "sleepH": 3.25,
-   "steps": 4689,
-   "study": "attended",
-   "study_src": "auto",
-   "wake": "15:42",
-   "workouts": []
-  },
-  "2026-12-01": {
-   "bed": "21:51",
-   "burn": 518,
-   "c": 196,
-   "drivers": [],
-   "f": 60,
-   "feelings": [],
-   "kcal": 1853,
-   "p": 83,
-   "sleepH": 9.7,
-   "steps": 7824,
-   "study": "attended",
-   "study_src": "auto",
-   "wake": "07:33",
-   "workouts": []
-  },
-  "2026-12-02": {
-   "bed": "00:29",
-   "burn": 306,
-   "c": 194,
-   "drivers": [
-    "люди"
-   ],
-   "energy": 3,
-   "f": 37,
-   "feelings": [
-    "раздражение",
-    "апатия"
-   ],
-   "kcal": 1399,
-   "mood": 3,
-   "note": "на учебе не была, тяжко энергии нет все бесит. Не была потому что не захотела, надо было",
-   "p": 71,
-   "sleepH": 9.57,
-   "steps": 580,
-   "study": "missed",
-   "study_src": "auto",
-   "vitamins": true,
-   "wake": "10:03",
-   "workouts": []
-  },
-  "2026-12-03": {
-   "bed": "02:43",
-   "burn": 792,
-   "c": 240,
-   "drivers": [],
-   "energy": 5,
-   "f": 93,
-   "feelings": [],
-   "kcal": 2428,
-   "mood": 5,
-   "p": 70,
-   "sleepH": 7.3,
-   "steps": 8857,
-   "study": "skip",
-   "vitamins": true,
-   "wake": "10:01",
-   "workouts": []
-  },
-  "2026-12-04": {
-   "bed": "02:47",
-   "burn": 402,
-   "c": 188,
-   "drivers": [
-    "ничего особенного"
-   ],
-   "energy": 3,
-   "f": 62,
-   "feelings": [],
-   "kcal": 1819,
-   "mood": 4,
-   "p": 125,
-   "sleepH": 7.38,
-   "steps": 1798,
-   "study": "missed",
-   "vitamins": true,
-   "wake": "10:10",
-   "workouts": []
-  },
-  "2026-12-05": {
-   "bed": "03:26",
-   "burn": 787,
-   "c": 166,
-   "drivers": [],
-   "energy": 3,
-   "f": 65,
-   "feelings": [],
-   "kcal": 1785,
-   "mood": 4,
-   "p": 128,
-   "sleepH": 6.6,
-   "steps": 732,
-   "study": "attended",
-   "vitamins": true,
-   "wake": "10:02",
-   "workouts": [
-    {
-     "feel": "тяжело",
-     "min": 86,
-     "muscles": [
-      "ноги",
-      "ягодицы"
-     ],
-     "type": "ноги+ягодицы"
-    }
-   ]
-  },
-  "2026-12-06": {
-   "bed": "04:12",
-   "burn": 490,
-   "c": 212,
-   "drivers": [
-    "люди"
-   ],
-   "energy": 4,
-   "f": 63,
-   "feelings": [
-    "нормально",
-    "радостно"
-   ],
-   "kcal": 1866,
-   "mood": 4,
-   "p": 62,
-   "sleepH": 7.22,
-   "steps": 3947,
-   "study": "skip",
-   "vitamins": true,
-   "workouts": []
-  },
-  "2026-12-07": {
-   "bed": "03:31",
-   "burn": 558,
-   "c": 213,
-   "drivers": [],
-   "energy": 3,
-   "f": 65,
-   "feelings": [
-    "устала",
-    "апатия"
-   ],
-   "kcal": 1768,
-   "mood": 4,
-   "p": 63,
-   "sleepH": 4.22,
-   "steps": 8867,
-   "study": "attended",
-   "vitamins": true,
-   "wake": "07:44",
-   "workouts": []
-  },
-  "2026-12-08": {
-   "bed": "22:27",
-   "burn": 648,
-   "drivers": [
-    "учёба",
-    "люди"
-   ],
-   "energy": 4,
-   "feelings": [
-    "тревожно",
-    "раздражение",
-    "грусть"
-   ],
-   "mood": 1,
-   "sleepH": 9.2,
-   "steps": 7025,
-   "study": "attended",
-   "vitamins": true,
-   "workouts": []
-  },
-  "2026-12-09": {
-   "bed": "00:45",
-   "burn": 692,
-   "c": 190,
-   "drivers": [
-    "учёба",
-    "люди"
-   ],
-   "energy": 2,
-   "f": 65,
-   "feelings": [
-    "раздражение",
-    "грусть",
-    "много переживала",
-    "устала"
-   ],
-   "kcal": 1878,
-   "mood": 1,
-   "p": 100,
-   "sleepH": 5.87,
-   "steps": 10796,
-   "study": "attended",
-   "vitamins": true,
-   "workouts": []
-  },
-  "2026-12-10": {
-   "bed": "01:00",
-   "burn": 446,
-   "c": 205,
-   "drivers": [
-    "люди"
-   ],
-   "energy": 4,
-   "f": 23,
-   "feelings": [
-    "тревожно",
-    "много переживала"
-   ],
-   "kcal": 1234,
-   "mood": 3,
-   "p": 50,
-   "sleepH": 9.38,
-   "steps": 1070,
-   "study": "skip",
-   "vitamins": true,
-   "wake": "10:23",
-   "workouts": []
-  },
-  "2026-12-11": {
-   "bed": "00:55",
-   "burn": 560,
-   "c": 234,
-   "drivers": [],
-   "f": 10,
-   "feelings": [],
-   "kcal": 1250,
-   "p": 62,
-   "sleepH": 8.33,
-   "steps": 9070,
-   "study": "attended",
-   "study_src": "auto",
-   "workouts": []
-  },
-  "2026-12-12": {
-   "bed": "03:47",
-   "burn": 508,
-   "c": 292,
-   "drivers": [],
-   "f": 30,
-   "feelings": [],
-   "kcal": 1776,
-   "p": 86,
-   "sleepH": 6.07,
-   "steps": 1147,
-   "study": "attended",
-   "vitamins": true,
-   "workouts": []
-  },
-  "2026-12-13": {
-   "burn": 604,
-   "c": 197,
-   "drivers": [],
-   "energy": 4,
-   "f": 68,
-   "feelings": [],
-   "kcal": 1780,
-   "mood": 4,
-   "p": 61,
-   "sleepH": 8.2,
-   "steps": 10640,
-   "vitamins": true,
-   "workouts": []
-  },
-  "2026-12-14": {
-   "burn": 318,
-   "drivers": [],
-   "feelings": [],
-   "mood": 4,
-   "steps": 974,
-   "study": "missed",
-   "workouts": []
-  }
- },
- "updated": "2026-12-14T23:40:28+02:00"
+  "updated": "2026-12-14T23:40:28+02:00"
 }
