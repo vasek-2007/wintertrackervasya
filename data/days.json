@@ -350,9 +350,11 @@
    "workouts": []
   },
   "2026-12-14": {
+   "burn": 318,
    "drivers": [],
    "feelings": [],
    "mood": 4,
+   "steps": 974,
    "study": "missed",
    "workouts": []
   }
