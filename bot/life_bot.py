@@ -3,6 +3,8 @@ from datetime import datetime, time as at, timedelta
 import hashlib
 import json
 import os
+import re
+from urllib.error import HTTPError
 import time
 from uuid import uuid4
 
@@ -26,30 +28,86 @@ def enqueue(state, text, markup=None, survey=None, outbox=None):
                                                "survey": survey, "outbox": outbox})
 
 
-def survey(iso, days, state, reminder=False):
-    record = state.setdefault("surveys", {}).setdefault(iso, {})
-    if record.get("skipped"):
-        return
-    keys = missing(days.get(iso, {}))
-    if not keys:
-        return
-    buttons = [[{"text": "Пропустить", "callback_data": f"skip:{iso}"},
-                {"text": "Через час", "callback_data": f"later:{iso}"}]]
-    for key, short in (("mood","m"), ("energy","e"), ("vitamins","v")):
-        if key in keys:
-            options = range(1, 6) if short != "v" else (0, 1)
-            buttons.append([{"text": f"{SURVEY[key]} · {('да' if value else 'нет') if short == 'v' else value}",
-                             "callback_data": f"{short}:{iso}:{value}"} for value in options])
+def survey_view(iso, keys, reminder=False, skipped=False, snoozed=False):
+    day = datetime.fromisoformat(iso).strftime("%d.%m.%Y")
     prefix = "Можно дописать за" if reminder else "Опрос за"
-    examples = {"mood":"настроение 4", "energy":"энергия 3", "note":"заметка: спокойно закончила день",
-                "vitamins":"витамины да", "kcal":"1800 ккал", "steps":"шаги 5200",
-                "sleepH":"сон 7 ч 30", "workout_logged":"без тренировки"}
-    hint = ", ".join(examples[key] for key in keys if key != "note")
-    if "note" in keys:
-        hint += ("\n" if hint else "") + examples["note"]
-    enqueue(state, f"{prefix} {iso}\nОсталось: {', '.join(SURVEY[k] for k in keys)}.\n"
-            f"Ответь на это сообщение. Пример:\n{hint}",
-            {"inline_keyboard": buttons}, survey=iso)
+    header = f"{prefix} {day}"
+    empty = {"inline_keyboard":[]}
+    if skipped:
+        return f"{header}\nОпрос пропущен.", empty
+    if not keys:
+        return f"{header}\nВсё заполнено ♡", empty
+    if snoozed:
+        return f"{header}\nНапомню позже.", empty
+
+    lines = [header, "", "Осталось: " + ", ".join(SURVEY[k] for k in keys) + "."]
+    buttons = []
+    hints = []
+    for key, short, emoji in (("mood","m","🙂"), ("energy","e","⚡")):
+        if key in keys:
+            hints.append(f"{emoji} — {SURVEY[key]}")
+            buttons.append([{"text":f"{emoji} {value}", "callback_data":f"{short}:{iso}:{value}"}
+                            for value in range(1,6)])
+    if "vitamins" in keys:
+        buttons.append([{"text":"Витамины: нет", "callback_data":f"v:{iso}:0"},
+                        {"text":"Витамины: да", "callback_data":f"v:{iso}:1"}])
+    if hints:
+        lines.extend(["", " · ".join(hints)])
+    examples = {"note":"заметка: спокойно закончила день","kcal":"1800 ккал","steps":"шаги 5200",
+                "sleepH":"сон 7 ч 30","workout_logged":"без тренировки"}
+    extra = [examples[key] for key in keys if key in examples]
+    if extra:
+        lines.extend(["", "Остальное пришли ответом на это сообщение, можно по одному.",
+                      "Например: " + extra[0]])
+    buttons.append([{"text":"Пропустить","callback_data":f"skip:{iso}"},
+                    {"text":"Через час","callback_data":f"later:{iso}"}])
+    return "\n".join(lines), {"inline_keyboard":buttons}
+
+
+def survey(iso, days, state, reminder=False):
+    record = state.setdefault("surveys", {}).setdefault(iso,{})
+    keys = missing(days.get(iso,{}))
+    if record.get("skipped") or not keys:
+        return
+    record["reminder"] = reminder
+    text, markup = survey_view(iso, keys, reminder=reminder)
+    enqueue(state, text, markup, survey=iso)
+
+
+def refresh_surveys(store, owner, health, state, today):
+    previous = today - timedelta(days=1)
+    edits = {}
+    for date in (today, previous):
+        iso = date.isoformat()
+        record = state.get("surveys",{}).get(iso,{})
+        messages = record.get("messages",[])
+        if not messages:
+            continue
+        msg_id = messages[-1]
+        text, markup = survey_view(iso, missing(health.get(iso,{})), record.get("reminder"),
+                                   record.get("skipped"), record.get("snooze"))
+        payload = json.dumps(markup,ensure_ascii=False)
+        digest = hashlib.sha256(f"{msg_id}\n{text}\n{payload}".encode()).hexdigest()
+        if digest == record.get("view_hash"):
+            continue
+        try:
+            legacy.api("editMessageText",chat_id=owner,message_id=msg_id,text=text,reply_markup=payload)
+        except HTTPError as error:
+            if error.code != 400:
+                raise
+            with error:
+                detail = json.load(error).get("description","").lower()
+            if "message is not modified" not in detail and "message to edit not found" not in detail:
+                raise
+        edits[iso] = (msg_id,digest)
+    if edits:
+        with store.transaction() as con:
+            r = store.get(con,"state")
+            for iso,(msg_id,digest) in edits.items():
+                record = r["data"].get("surveys",{}).get(iso,{})
+                if record.get("messages",[])[-1:] == [msg_id]:
+                    record["view_hash"] = digest
+            store.put(con,"state",r["rev"],r["data"])
 
 
 def plan_message(tasks):
@@ -194,7 +252,8 @@ def process(update, owner, life, health, study, state, inbox_write=None):
         return
     base, parse_text = reply_date(msg, when.date(), state.get("surveys", {}))
     target, fields, _ = legacy.parse(parse_text, base)
-    if parse_text.strip() in ("без тренировки", "тренировки не было"):
+    before_note = re.split(r"\bзаметка\s*:", parse_text, maxsplit=1, flags=re.IGNORECASE)[0]
+    if re.search(r"\b(?:без тренировки|тренировки не было)\b", before_note, re.IGNORECASE):
         fields["workout_logged"] = True
     if fields.get("workouts"):
         fields["workout_logged"] = True
@@ -309,6 +368,10 @@ def cycle(store, owner, inbox_write=None):
                 legacy.api("answerCallbackQuery", callback_query_id=callback["id"])
             except (OSError, RuntimeError):
                 pass
+    try:
+        refresh_surveys(store,owner,health,state,now.date())
+    except (OSError,ValueError,RuntimeError) as error:
+        print(f"Survey refresh: {type(error).__name__}",flush=True)
     while True:
         with store.transaction(write=False) as con:
             item = next(iter(store.get(con, "state")["data"].get("queue", [])), None)
@@ -328,7 +391,11 @@ def cycle(store, owner, inbox_write=None):
                         break
                     queue.pop(0)
                     if item.get("survey"):
-                        state["surveys"][item["survey"]].setdefault("messages", []).append(msg["message_id"])
+                        record_for_survey = state["surveys"][item["survey"]]
+                        message_id = msg["message_id"]
+                        record_for_survey.setdefault("messages", []).append(message_id)
+                        view = f"{message_id}\n{item['text']}\n{params.get('reply_markup','')}"
+                        record_for_survey["view_hash"] = hashlib.sha256(view.encode()).hexdigest()
                     if item.get("outbox") and not any(x.get("outbox") == item["outbox"] for x in queue):
                         state.setdefault("outbox_seen", []).append(item["outbox"])
                     store.put(con, "state", record["rev"], state)
