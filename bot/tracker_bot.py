@@ -386,6 +386,7 @@ def log_inbox(day, when, text, photo):
 
 
 import life_commands
+import life_reminders
 
 
 def main():
@@ -444,7 +445,9 @@ def main():
     now = datetime.datetime.now(TZ)
     today = now.date().isoformat()
     sync_study(days, now.date() + datetime.timedelta(days=1) if now.hour >= DAY_ROLLS_AT else now.date())
-    if state["chat_id"] and PROMPT_HOUR <= now.hour <= 23 and state["last_prompt"] != today:
+    if state["chat_id"]:
+        life_reminders.tick(now, life, days, state, lambda reply: send(state["chat_id"], reply))
+    if not life.get("settings") and state["chat_id"] and PROMPT_HOUR <= now.hour <= 23 and state["last_prompt"] != today:
         send(state["chat_id"], "Добрый вечер ♡ Пришли скрины за сегодня: Mi Fitness и FatSecret (и тренировку, если была). Отметки дня на сайте.")
         state["last_prompt"] = today
 
