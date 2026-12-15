@@ -41,9 +41,14 @@ def survey(iso, days, state, reminder=False):
             buttons.append([{"text": f"{SURVEY[key]} · {('да' if value else 'нет') if short == 'v' else value}",
                              "callback_data": f"{short}:{iso}:{value}"} for value in options])
     prefix = "Можно дописать за" if reminder else "Опрос за"
+    examples = {"mood":"настроение 4", "energy":"энергия 3", "note":"заметка: спокойно закончила день",
+                "vitamins":"витамины да", "kcal":"1800 ккал", "steps":"шаги 5200",
+                "sleepH":"сон 7 ч 30", "workout_logged":"без тренировки"}
+    hint = ", ".join(examples[key] for key in keys if key != "note")
+    if "note" in keys:
+        hint += ("\n" if hint else "") + examples["note"]
     enqueue(state, f"{prefix} {iso}\nОсталось: {', '.join(SURVEY[k] for k in keys)}.\n"
-            "Ответь на это сообщение. Например: настроение 4, энергия 3, шаги 5200. "
-            "Для итогов напиши «заметка: …». Если тренировки не было, напиши «без тренировки».",
+            f"Ответь на это сообщение. Пример:\n{hint}",
             {"inline_keyboard": buttons}, survey=iso)
 
 

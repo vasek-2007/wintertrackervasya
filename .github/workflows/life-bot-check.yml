@@ -3,7 +3,7 @@ name: Check unified Telegram bot
 on:
   push:
     branches: [vdvasina-life-bot-check-20261215]
-    paths: ['.github/workflows/life-bot-check.yml']
+    paths: ['bot/**', '.github/workflows/life-bot-check.yml']
 
 permissions:
   contents: read
