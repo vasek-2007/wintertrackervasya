@@ -1,0 +1,34 @@
+name: Check unified Telegram bot
+
+on:
+  push:
+    branches: [vdvasina-life-bot-check-20261215]
+    paths: ['.github/workflows/life-bot-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s bot -v
+      - name: Verify the existing bot credential without polling Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          try:
+              with urllib.request.urlopen(f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/getMe", timeout=10) as r:
+                  data = json.load(r)
+              if not data.get("ok") or data["result"]["username"].lower() != "trekerwintervasyabot":
+                  raise ValueError
+          except (OSError, ValueError, KeyError):
+              raise SystemExit("Expected winter tracker bot could not be verified") from None
+          print("Confirmed the existing winter tracker bot without consuming any Telegram updates")
+          PY
+

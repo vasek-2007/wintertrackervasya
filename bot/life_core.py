@@ -84,14 +84,14 @@ def missing(day_data):
 
 def reply_date(message, now, surveys):
     """Explicit dates are relative to the message date. Replies keep the survey date."""
-    text = (message.get("text") or message.get("caption") or "").strip().lower()
+    text = (message.get("text") or message.get("caption") or "").strip()
     iso = re.search(r"(?<!\d)(\d{4}-\d{2}-\d{2})(?!\d)", text)
     if iso and as_date(iso[1]):
         return as_date(iso[1]), (text[:iso.start()] + " " + text[iso.end():]).strip()
-    relative = re.match(r"^(вчера|позавчера)\b\s*", text)
+    relative = re.match(r"^(вчера|позавчера)\b\s*", text, flags=re.IGNORECASE)
     if relative:
-        return now - timedelta(days=1 if relative[1] == "вчера" else 2), text[relative.end():]
-    explicit = re.match(r"^(?:(?:еда|скрин|тренировка)\s+)?(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b", text)
+        return now - timedelta(days=1 if relative[1].lower() == "вчера" else 2), text[relative.end():]
+    explicit = re.match(r"^(?:(?:еда|скрин|тренировка)\s+)?(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b", text, flags=re.IGNORECASE)
     if explicit:
         year = int(explicit[3]) if explicit[3] else now.year
         try:
