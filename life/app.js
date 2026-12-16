@@ -535,6 +535,48 @@ function reports() {
   }).join('')+'</div>';
 }
 
+const financeLabels={income:'Доходы',expenses:'Расходы',savings:'Накопления',bills:'Обязательные платежи',debt:'Долги',goal:'Цель накоплений'};
+const financeKey='vdvasina-life.finance-summary';
+
+function financeLocal() {
+  try {return JSON.parse(localStorage.getItem(financeKey))||{};}
+  catch {return {};}
+}
+
+function financeView() {
+  const local=financeLocal();
+  const sheet=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+(?:[/?#]|$)/.test(local.sheet||'')?local.sheet:'';
+  const synced=app.finance.status==='connected';
+  const rows=synced?app.finance.rows.map(r=>'<p>'+esc(r.label)+' <strong>'+esc(r.value)+'</strong> <small>'+esc(r.period)+'</small></p>'):
+    Object.entries(financeLabels).filter(([key])=>Number.isFinite(local[key])).map(([key,title])=>
+      '<p>'+esc(title)+' <strong>'+esc(new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(local[key]))+'</strong></p>');
+  const progress=!synced&&local.goal>0&&Number.isFinite(local.savings)?
+    '<p>Цель накоплений · '+Math.round(local.savings/local.goal*100)+'%</p>':'';
+  return '<h1>Финансы</h1>'+card('Сводка', (synced?'':empty('Ручная сводка хранится только на этом устройстве.'))+
+    (local.period&&!synced?'<p><small>'+esc(local.period)+'</small></p>':'')+
+    (rows.join('')||empty('Суммы пока не добавлены.'))+progress+
+    (sheet?'<p><a href="'+esc(sheet)+'" target="_blank" rel="noopener noreferrer">Открыть Google Таблицу</a></p>':'')+
+    button('Настроить сводку','finance-edit'));
+}
+
+function editFinance() {
+  const previous=financeLocal();
+  openForm('Настроить финансовую сводку',
+    field('Ссылка на Google Таблицу','sheet',previous.sheet,'url')+
+    field('Месяц сводки','period',previous.period||today().slice(0,7),'month')+
+    Object.entries(financeLabels).map(([key,label])=>field(label+', ₽',key,previous[key],'number',{min:0,step:'0.01'})).join(''),
+    values=>{
+      const sheet=values.sheet.trim();
+      if(sheet&&!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+(?:[/?#]|$)/.test(sheet)) {
+        throw new Error('Вставь ссылку на таблицу из Google Таблиц.');
+      }
+      const data={sheet,period:values.period};
+      for(const key of Object.keys(financeLabels)) if(values[key]!=='') data[key]=Number(values[key]);
+      localStorage.setItem(financeKey,JSON.stringify(data));
+      return true;
+    });
+}
+
 function settings() {
   const cfg=life().settings;
   return '<h1>Настройки</h1><div class="grid">'+card('Уведомления','<p>'+esc(cfg.timezone||'Europe/Moscow')+
@@ -718,9 +760,7 @@ function render() {
   if(page==='Планирование') view.innerHTML=planView();
   if(page==='Отчёты') view.innerHTML=reports();
   if(page==='Настройки') view.innerHTML=settings();
-  if(page==='Финансы') view.innerHTML='<h1>Финансы</h1>'+card('Сводка Google Таблиц',
-    app.finance.status==='not_connected'?empty('Таблица ещё не подключена.'):app.finance.status==='error'?empty('Не удалось получить сводку.'):
-      app.finance.rows.map(r=>'<p>'+esc(r.label)+' <strong>'+esc(r.value)+'</strong> <small>'+esc(r.period)+'</small></p>').join('')||empty('В диапазоне пока нет значений.'));
+  if(page==='Финансы') view.innerHTML=financeView();
   if(page==='Блог') {
     const posts=life().notes.filter(n=>n.kind==='content');
     const ideas=life().notes.filter(n=>n.kind==='idea');
@@ -832,6 +872,7 @@ document.addEventListener('click', async event => {
   if(action==='tracker'&&!writing) {trackerTab=id;render();}
   if(action==='health-edit') trackEdit();
   if(action==='period') {period=id;render();}
+  if(action==='finance-edit') editFinance();
   if(action==='plan-edit') editPlan();
   if(action==='plan-decline'&&!writing) updateLife(data=>{
     const key=periodKey();
