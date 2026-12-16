@@ -95,7 +95,27 @@
       "reminder": true
     }
   },
-  "queue": [],
+  "queue": [
+    {
+      "text": "Скриншот обработан.\nДневник питания за 15.12: 594 ккал, белки 58,15 г, жиры 15,51 г, углеводы 56,43 г.",
+      "markup": null,
+      "survey": null,
+      "outbox": "f8da3534473df0d5e35420c5446cdbacf9f5462a161f6e00818f0ae9ad3d0313"
+    },
+    {
+      "text": "Скриншот обработан.\nАктивность за 15.12: 5 039 шагов, 374 ккал по браслету.",
+      "markup": null,
+      "survey": null,
+      "outbox": "23a25eec8acec70f4eedb01ea6913e3d8caee1a3f66c412158db8017216659d2"
+    },
+    {
+      "text": "Скриншот обработан.\nСон за 15.12: 7 ч 57 мин, начало сна в 02:38.",
+      "markup": null,
+      "survey": null,
+      "outbox": "cc1ef1c1817c77476b31eefc170c52972e6a34238da3f9e22a280a4549403d0b"
+    }
+  ],
   "life_evening": "2026-12-15",
-  "life_morning": "2026-12-16"
+  "life_morning": "2026-12-16",
+  "outbox_seen": []
 }
