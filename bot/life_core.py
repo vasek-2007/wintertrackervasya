@@ -152,7 +152,17 @@ def report_for(life, health, study, day, length):
               "updates": sum(h.get("date") in window for h in g.get("history", []))}
              for g in life.get("goals", []) if g.get("status") == "Активная"]
     workload = sum(l.get("date") in window for l in study.get("lessons", []))
-    return {"goals": goals, "lessons": workload, "days": length, "completions": completions, "averages": averages,
+    publications = sum(n.get("kind") == "content" and n.get("stage") == "Опубликована"
+                       and (n.get("publish_on") or n.get("date")) in window for n in life.get("notes", []))
+    completed_projects = []
+    for project in life.get("projects", []):
+        if project.get("status") == "Архив":
+            continue
+        completed = sum(any(d in window for d in (t.get("completions") or [t.get("completed_on")]))
+                        for t in tasks if t.get("project_id") == project["id"])
+        if completed:
+            completed_projects.append({"title":project["title"],"completed":completed})
+    return {"publications":publications, "projects":completed_projects, "goals": goals, "lessons": workload, "days": length, "completions": completions, "averages": averages,
             "workouts": sum(len(d.get("workouts", [])) for d in rows),
             "vitamins": sum(d.get("vitamins") is True for d in rows),
             "attended": sum(l.get("status") == "went" and l.get("date") in window for l in study.get("lessons", [])),
