@@ -95,7 +95,14 @@
       "reminder": true
     }
   },
-  "queue": [],
+  "queue": [
+    {
+      "text": "Скрин обработан, данные в трекере. Запись №565254501.",
+      "markup": null,
+      "survey": null,
+      "outbox": "64d2be2c4c05e3f336ff88de708e8095912af235757c1624ca583d044a58e932"
+    }
+  ],
   "life_evening": "2026-12-15",
   "life_morning": "2026-12-16",
   "outbox_seen": [
