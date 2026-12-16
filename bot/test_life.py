@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 from life_bot import owned, process, schedule, survey_view
@@ -118,6 +119,21 @@ class LifeTest(unittest.TestCase):
         weekdays = {"id":"b","repeat_mode":"weekdays","repeat_weekdays":[1,3]}
         complete(weekdays,day)
         self.assertEqual(weekdays["start"],"2027-02-01")
+
+    def test_move_from_telegram_keeps_deadline(self):
+        day = datetime.date(2026,12,15)
+        task = {"id":"test-task","title":"Перенос","date":"2026-12-15","deadline":"2026-12-16"}
+        life = {"tasks":[task],"notes":[],"goals":[],"settings":{"timezone":"UTC"}}
+        state = {}
+        cb = {"from":{"id":1},"message":{"chat":{"type":"private","id":1}},"data":"move-on:test-task:2026-12-22"}
+        with patch("life_bot.local_now",return_value=datetime.datetime.combine(day,datetime.time())):
+            process({"callback_query":cb},1,life,{}, {},state)
+            process({"callback_query":cb},1,life,{}, {},state)
+        self.assertEqual(task["date"],"2026-12-22")
+        self.assertEqual(task["snooze"],"2026-12-22")
+        self.assertEqual(task["deadline"],"2026-12-16")
+        self.assertEqual(task["deferrals"],1)
+        self.assertNotIn(task,plan(life,day))
 
     def test_other_sender_does_not_edit(self):
         life = {"tasks":[],"notes":[],"goals":[],"settings":{"timezone":"UTC"}}
