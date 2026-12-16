@@ -95,14 +95,7 @@
       "reminder": true
     }
   },
-  "queue": [
-    {
-      "text": "Сохранила во входящих.",
-      "markup": null,
-      "survey": null,
-      "outbox": null
-    }
-  ],
+  "queue": [],
   "life_evening": "2026-12-15",
   "life_morning": "2026-12-16",
   "outbox_seen": [
