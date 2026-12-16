@@ -1,4 +1,4 @@
-import {readCalendar, readersPath} from './calendar-device.js';
+import {readCalendar, readFinance, readersPath} from './calendar-device.js';
 
 const host = 'vasek-2007.github.io';
 const query = new URLSearchParams(location.search);
@@ -197,7 +197,7 @@ export async function load() {
     throw new Error('Формат данных GitHub изменился.');
   }
   const payload = Object.fromEntries(entries.map(([name,record])=>[name,record.data]));
-  const calendar=await readCalendar(readFile);
+  const [calendar,finance]=await Promise.all([readCalendar(readFile),readFinance(readFile)]);
   return {docs, dashboard:dashboard(payload,calendar), github:true,
-    calendar,finance:{status:'not_connected',rows:[]}};
+    calendar,finance};
 }
