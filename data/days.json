@@ -383,7 +383,8 @@
       "study": "skip",
       "study_src": "auto",
       "sleepH": 8.05,
-      "bed": "02:59"
+      "bed": "02:59",
+      "vitamins": true
     }
   },
   "updated": "2026-12-14T23:40:28+02:00"
