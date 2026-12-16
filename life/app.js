@@ -180,17 +180,33 @@ function taskLine(t, controls = false) {
 
 function projectForm(project = {}) {
   const states = ['Запланирован','Активен','Отложен','Завершён','Архив'];
-  const content = field('Название проекта','title',project.title,'text',{required:''})+
+  const travel=project.kind==='travel'||/путешеств|поездк/i.test(project.description||'');
+  const content = field(travel?'Название поездки':'Название проекта','title',project.title,'text',{required:''})+
     area('Описание','description',project.description)+
     select('Статус','status',opts(states),project.status)+
     select('Цель','goal_id',[['','Без цели'],...life().goals.map(g=>[g.id,g.title])],project.goal_id)+
     field('Срок','deadline',project.deadline,'date')+
-    field('Следующее действие','next',project.next)+area('Заметки','notes',project.notes);
+    field('Следующее действие','next',project.next)+
+    area('Этапы, по одному на строку','steps',(project.steps||[]).map(step=>step.title).join('\n'))+
+    (project.steps||[]).map((step,i)=>check('Готово · '+step.title,'step_'+i,step.done)).join('')+
+    field('Бюджет, ₽','budget',project.budget,'number',{min:0,step:'any'})+
+    (travel?field('Направление','destination',project.destination)+
+      field('Начало поездки','depart',project.depart,'date')+field('Возвращение','return_on',project.return_on,'date')+
+      area('Документы, билеты и проживание','logistics',project.logistics)+area('Список вещей','packing',project.packing):'')+
+    area('Заметки','notes',project.notes);
   openForm(project.id?'Изменить проект':'Новый проект',content,values=>{
     if(!values.title.trim()) throw new Error('Введи название проекта.');
     const data=structuredClone(life());
     const projects=data.projects??=[];
-    const updated={...project,...values,title:values.title.trim(),id:project.id||crypto.randomUUID()};
+    if(values.depart&&values.return_on&&values.return_on<values.depart) throw new Error('Дата возвращения раньше начала поездки.');
+    const {steps,...fields}=values;
+    const updated={...project,...fields,title:values.title.trim(),id:project.id||crypto.randomUUID(),
+      budget:values.budget===''?null:Number(values.budget)};
+    updated.steps=[...new Set(steps.split('\n').map(x=>x.trim()).filter(Boolean))].map(title=>{
+      const index=(project.steps||[]).findIndex(step=>step.title===title);
+      return {id:index<0?crypto.randomUUID():project.steps[index].id,title,done:index>=0&&Boolean(values['step_'+index])};
+    });
+    for(const key of Object.keys(updated)) if(key.startsWith('step_')) delete updated[key];
     const position=projects.findIndex(p=>p.id===updated.id);
     if(position===-1) projects.push(updated);
     else projects[position]=updated;
@@ -208,6 +224,12 @@ function projectPage(travel=false) {
       (project.description?'<p>'+esc(project.description)+'</p>':'')+
       (project.next?'<p>Следующее действие · '+esc(project.next)+'</p>':'')+
       (project.notes?'<p>'+esc(project.notes)+'</p>':'')+
+      (project.destination||project.depart||project.return_on?'<p>'+esc([project.destination,project.depart,project.return_on].filter(Boolean).join(' · '))+'</p>':'')+
+      (project.budget!=null?'<p><small>'+esc('Бюджет · '+project.budget+' ₽')+'</small></p>':'')+
+      (project.steps?.length?'<details><summary>Этапы · '+ project.steps.filter(step=>step.done).length+' / '+project.steps.length+
+        '</summary>'+project.steps.map(step=>'<p>'+esc((step.done?'✓ ':'')+step.title)+'</p>').join('')+'</details>':'')+
+      (project.logistics?'<details><summary>Документы, билеты и проживание</summary><p>'+esc(project.logistics)+'</p></details>':'')+
+      (project.packing?'<details><summary>Список вещей</summary><p>'+esc(project.packing)+'</p></details>':'')+
       '<p><small>'+progress+'</small></p>'+tasks.map(t=>taskLine(t,true)).join('')+
       '<div class="row">'+button('Изменить проект','project-edit',project.id)+
       (project.status!=='Архив'?button('Добавить задачу','project-task',project.id):'')+'</div>');
