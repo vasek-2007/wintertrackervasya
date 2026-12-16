@@ -589,14 +589,43 @@ function editPlan() {
   });
 }
 
+function extraReport(index) {
+  const end=today();
+  const start=index===0?end:index===1?delta(end,-6):end.slice(0,7)+'-01';
+  const published=life().notes.filter(n=>{
+    const date=n.publish_on||n.date;
+    return n.kind==='content'&&n.stage==='Опубликована'&&date>=start&&date<=end;
+  });
+  const projects=(life().projects||[]).filter(project=>project.status!=='Архив').map(project=>{
+    const related=life().tasks.filter(task=>task.project_id===project.id);
+    const completed=related.filter(task=>(task.completions?.length?task.completions:[task.completed_on])
+      .some(date=>date>=start&&date<=end)).length;
+    return {title:project.title,completed};
+  }).filter(project=>project.completed>0).sort((a,b)=>b.completed-a.completed);
+  return {start,end,published:published.length,projects};
+}
+
+function financeReport() {
+  const rows=['connected','stale'].includes(app.finance.status)?app.finance.rows:[];
+  if(!rows.length) return card('Финансовая сводка',empty('Сводка Google Таблиц пока недоступна.')+jump('Финансы'));
+  const rubles=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'});
+  return card('Финансовая сводка',rows.map(r=>'<p>'+esc(r.label)+' · '+
+    esc(typeof r.value==='number'?rubles.format(r.value):r.value)+' <small>'+esc(r.period)+'</small></p>').join('')+
+    (app.finance.status==='stale'?empty('Последняя сохранённая копия.'):'' )+jump('Финансы'));
+}
+
 function reports() {
   return '<h1>Отчёты</h1><div class="grid">'+app.dashboard.reports.map((r,i)=>{
     const entries=[['Задач выполнено',r.completions],['Тренировок записано',r.workouts],['Дней с витаминами',r.vitamins],['Занятий посещено',r.attended],['Занятий по расписанию',r.lessons]];
     const stats=entries.map(([label,value])=>'<p>'+esc(label)+' · '+value+'</p>').join('')+
       Object.entries(r.averages).map(([k,o])=>'<p>'+esc(measurements[k])+' · '+esc(o.value)+' <small>('+o.days+' дн. с данными)</small></p>').join('');
     const goals=(r.goals||[]).map(g=>'<p>'+esc(g.title)+(g.progress==null?'': ' · '+Math.round(g.progress*100)+'%')+' <small>изменений: '+g.updates+'</small></p>').join('');
-    return card(['Сегодня','Последние 7 дней','Месяц к текущей дате'][i],stats+(goals?'<h3>Активные цели</h3>'+goals:'')+(r.review.length?'<h3>Пересмотреть</h3><ul class="list">'+r.review.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':''));
-  }).join('')+'</div>';
+    const extra=extraReport(i);
+    const projectRows=extra.projects.slice(0,5).map(project=>'<p>'+esc(project.title)+' · '+project.completed+'</p>').join('');
+    const extended='<p>Публикаций за период · '+extra.published+'</p>'+
+      (projectRows?'<h3>Выполненные задачи по проектам</h3>'+projectRows:'');
+    return card(['Сегодня','Последние 7 дней','Месяц к текущей дате'][i],stats+extended+(goals?'<h3>Активные цели</h3>'+goals:'')+(r.review.length?'<h3>Пересмотреть</h3><ul class="list">'+r.review.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':''));
+  }).join('')+financeReport()+'</div>';
 }
 
 const financeLabels={income:'Доходы',expenses:'Расходы',savings:'Накопления',bills:'Обязательные платежи',debt:'Долги',goal:'Цель накоплений'};
