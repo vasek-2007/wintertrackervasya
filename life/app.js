@@ -197,8 +197,8 @@ function projectForm(project = {}) {
   });
 }
 
-function projectPage() {
-  const projects=life().projects||[];
+function projectPage(travel=false) {
+  const projects=(life().projects||[]).filter(p=>!travel||p.kind==='travel'||/путешеств|поездк/i.test(p.description||''));
   const renderProject = project => {
     const tasks=life().tasks.filter(t=>t.project_id===project.id&&!['cancelled','archived'].includes(t.status));
     const goal=life().goals.find(g=>g.id===project.goal_id);
@@ -213,7 +213,7 @@ function projectPage() {
   };
   const visible=projects.filter(p=>p.status!=='Архив');
   const archive=projects.filter(p=>p.status==='Архив');
-  return '<div class="row spread"><h1>Проекты</h1>'+button('Новый проект','project-new',undefined,'primary')+'</div>'+
+  return '<div class="row spread"><h1>'+(travel?'Путешествия':'Проекты')+'</h1>'+button(travel?'Новая поездка':'Новый проект',travel?'travel-new':'project-new',undefined,'primary')+'</div>'+
     '<div class="grid">'+(visible.map(renderProject).join('')||empty('Проектов пока нет.'))+'</div>'+
     (archive.length?'<details><summary>Архив проектов</summary><div class="grid">'+archive.map(renderProject).join('')+'</div></details>':'');
 }
@@ -352,7 +352,7 @@ function calendar() {
 }
 
 function inbox() {
-  const notes=[...life().notes].reverse();
+  const notes=life().notes.filter(n=>n.source!=='personal-2027').reverse();
   return '<h1>Входящие</h1>'+button('Выгрузить мысли','note-new',undefined,'primary')+
     ' '+button('Добавить скриншот','screenshot')+'<div class="grid section-title">'+(notes.length?notes.map(n=>card(noteKinds[n.kind]||'Входящие',
       '<p>'+esc(n.value)+'</p><small>'+esc([n.date,n.stage,n.attachment,n.kind==='assistant'?n.id:''].filter(Boolean).join(' · '))+'</small>'+
@@ -389,6 +389,18 @@ function wishForm(wish={}) {
       else data.notes.push(item);
       return save('life',data);
     });
+}
+
+function personal2027() {
+  const focuses=life().yearPriorities?.['2027']||[];
+  const items=life().notes.filter(n=>n.source==='personal-2027'&&n.kind!=='wishlist');
+  const kinds=[...new Set(items.map(n=>n.kind))];
+  return '<h1>База 2027</h1>'+card('Приоритеты года',focuses.length?
+    '<ul class="list">'+focuses.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':empty('Приоритеты пока не добавлены.'))+
+    '<div class="row">'+['Цели','Проекты','Wishlist','Путешествия'].map(jump).join('')+'</div>'+
+    kinds.map(kind=>'<details><summary>'+esc(noteKinds[kind]||'Записи')+'</summary><div class="grid">'+
+      items.filter(n=>n.kind===kind).map(n=>card(n.value,'<p><small>'+esc(n.stage)+'</small></p>'+
+        button('Изменить','note-edit',n.id))).join('')+'</div></details>').join('');
 }
 
 function noteForm(item = {}) {
@@ -631,10 +643,12 @@ function render() {
       '<div class="grid">'+goalStates.map(([key,title])=>
         card(title,goals.filter(g=>g.status===key).map(g=>goalLine(g,true)).join('')||empty('Пока пусто.'))).join('')+'</div>';
   }
-  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Трекеры','Проекты','Планирование','Отчёты','Финансы','Блог','Wishlist','Настройки'].map(jump).join('')+'</div>';
+  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Трекеры','Проекты','Путешествия','База 2027','Планирование','Отчёты','Финансы','Блог','Wishlist','Настройки'].map(jump).join('')+'</div>';
   if(page==='Входящие') view.innerHTML=inbox();
   if(page==='Wishlist') view.innerHTML=wishlist();
   if(page==='Проекты') view.innerHTML=projectPage();
+  if(page==='Путешествия') view.innerHTML=projectPage(true);
+  if(page==='База 2027') view.innerHTML=personal2027();
   if(page==='Планирование') view.innerHTML=planView();
   if(page==='Отчёты') view.innerHTML=reports();
   if(page==='Настройки') view.innerHTML=settings();
@@ -745,6 +759,7 @@ document.addEventListener('click', async event => {
   if(action==='wish-new') wishForm();
   if(action==='wish-edit') wishForm(life().notes.find(n=>n.id===id));
   if(action==='project-new') projectForm();
+  if(action==='travel-new') projectForm({kind:'travel'});
   if(action==='project-edit') {
     const project=(life().projects||[]).find(p=>p.id===id);
     if(project) projectForm(project);
