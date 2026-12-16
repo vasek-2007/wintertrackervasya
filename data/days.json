@@ -385,7 +385,8 @@
       "sleepH": 8.05,
       "bed": "02:59",
       "vitamins": true,
-      "mood": 5
+      "mood": 5,
+      "energy": 4
     }
   },
   "updated": "2026-12-14T23:40:28+02:00"
