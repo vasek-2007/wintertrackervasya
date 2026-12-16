@@ -366,7 +366,15 @@
       "energy": 4,
       "vitamins": true,
       "study": "skip",
-      "study_src": "auto"
+      "study_src": "auto",
+      "kcal": 594,
+      "p": 58.15,
+      "f": 15.51,
+      "c": 56.43,
+      "steps": 5039,
+      "burn": 374,
+      "sleepH": 7.95,
+      "bed": "02:38"
     },
     "2026-12-16": {
       "workouts": [],
