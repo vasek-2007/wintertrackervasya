@@ -140,6 +140,17 @@ let writes=0;
     assert.equal(docs['data/life.json'].goals.find(g=>g.id===duplicate).title,'Регулярные публикации');
     assert.equal(docs['data/life.json'].goals.find(g=>g.id==='test-import-goal').status,'Запланированная');
     assert.equal(docs['data/life.json'].notes.find(n=>n.id==='test-import-note').kind,'task_draft');
+    await page.getByRole('button',{name:'Задачи',exact:true}).click();
+    await page.getByRole('button',{name:'Новая задача',exact:true}).click();
+    await page.getByLabel('Задача',{exact:true}).fill('Еженедельная проверка');
+    await page.locator('select[name=repeat_mode]').selectOption('weekly');
+    await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();
+    await page.locator('article').filter({hasText:'Еженедельная проверка'}).getByRole('button',{name:'✓'}).click();
+    await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Сохранено в GitHub'||
+      document.querySelector('#status')?.textContent==='Запись подключена');
+    const weekly=docs['data/life.json'].tasks.find(t=>t.title==='Еженедельная проверка');
+    assert(weekly.start);
+    assert.equal(Math.round((Date.parse(weekly.start)-Date.parse(weekly.completions[0]))/86400000),7);
     await page.setViewportSize({width:1280,height:900});
     await page.locator('#navigation').getByRole('button',{name:'База 2027'}).click();
     await page.getByRole('heading',{name:'База 2027',exact:true}).waitFor();
