@@ -369,6 +369,50 @@ function goalLine(goal, controls = false) {
       goal.history.map(h=>'<p><small>'+esc([h.date,h.action,h.status,h.progress==null?'':Math.round(h.progress*100)+'%'].filter(Boolean).join(' · '))+'</small></p>').join('')+'</details>':'')+'</article>';
 }
 
+const contentStages=['Новая','В разработке','Готова к съёмке','Снята','Запланирована','Опубликована','Отложена'];
+
+function contentForm(entry={}) {
+  openForm(entry.id?'Изменить публикацию':'Добавить идею',
+    area('Идея или черновик','value',entry.value)+
+    select('Формат','format',opts(['Reels','Stories','Пост','Другое']),entry.format)+
+    select('Статус','stage',opts(contentStages),entry.stage||'Новая')+
+    field('Дата публикации','publish_on',entry.publish_on||(entry.stage==='Опубликована'?entry.date:''),'date'),values=>{
+      if(!values.value.trim()) throw new Error('Введи идею или название.');
+      const data=structuredClone(life());
+      const item={...entry,...values,id:entry.id||crypto.randomUUID(),date:entry.date||today(),kind:'content',
+        publish_on:values.publish_on||(values.stage==='Опубликована'?today():'')};
+      if(entry.id) data.notes[data.notes.findIndex(n=>n.id===entry.id)]=item;
+      else data.notes.push(item);
+      return save('life',data);
+    });
+}
+
+function blogView() {
+  const posts=life().notes.filter(n=>n.kind==='content'||n.kind==='idea');
+  const stage=p=>p.stage||'Новая';
+  const date=p=>p.publish_on||p.date;
+  const published=posts.filter(p=>stage(p)==='Опубликована');
+  const recent=published.filter(p=>date(p)>=delta(today(),-6)&&date(p)<=today()).length;
+  const show=items=>items.map(p=>'<article class="task"><p>'+esc(p.value)+'</p><small>'+
+    esc([p.format,p.stage,p.publish_on].filter(Boolean).join(' · '))+'</small> '+button('Изменить','content-edit',p.id)+'</article>').join('')||empty('Пока пусто.');
+  return '<div class="row spread"><h1>Блог</h1>'+button('Добавить идею','content-new',undefined,'primary')+'</div>'+
+    '<div class="grid">'+card('Банк идей',show(posts.filter(p=>!['Запланирована','Опубликована'].includes(stage(p)))))+
+    card('Запланировано',show(posts.filter(p=>stage(p)==='Запланирована')))+
+    card('Опубликовано','<p>За последние семь дней · '+recent+'</p>'+show(published))+'</div>';
+}
+
+function danceView() {
+  const relevant=text=>/хореограф|танц|преподаван|мастер-класс/i.test(text||'');
+  const goals=life().goals.filter(g=>g.status!=='Архив'&&relevant(g.area));
+  const projects=(life().projects||[]).filter(p=>p.status!=='Архив'&&(p.kind==='dance'||relevant(p.description)));
+  const ids=new Set(projects.map(p=>p.id));
+  const tasks=life().tasks.filter(t=>!t.done&&!['archived','cancelled'].includes(t.status)&&(ids.has(t.project_id)||relevant(t.category)));
+  return '<div class="row spread"><h1>Хореография</h1>'+button('Новый проект','dance-new',undefined,'primary')+'</div>'+
+    '<div class="grid">'+card('Цели',goals.map(g=>goalLine(g,true)).join('')||empty('Целей пока нет.'))+
+    card('Проекты',projects.map(p=>'<p>'+esc(p.title)+' '+button('Открыть','project-edit',p.id)+'</p>').join('')||empty('Проектов пока нет.'))+
+    card('Задачи',tasks.map(t=>taskLine(t,true)).join('')||empty('Задач пока нет.'))+'</div>';
+}
+
 function periodKey() {
   const date = today();
   if (period==='month') return date.slice(0,7);
@@ -751,7 +795,7 @@ function render() {
       '<div class="grid">'+goalStates.map(([key,title])=>
         card(title,goals.filter(g=>g.status===key).map(g=>goalLine(g,true)).join('')||empty('Пока пусто.'))).join('')+'</div>';
   }
-  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Трекеры','Проекты','Путешествия','База 2027','Планирование','Отчёты','Финансы','Блог','Wishlist','Настройки'].map(jump).join('')+'</div>';
+  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Трекеры','Проекты','Путешествия','База 2027','Планирование','Отчёты','Финансы','Блог','Хореография','Wishlist','Настройки'].map(jump).join('')+'</div>';
   if(page==='Входящие') view.innerHTML=inbox();
   if(page==='Wishlist') view.innerHTML=wishlist();
   if(page==='Проекты') view.innerHTML=projectPage();
@@ -761,12 +805,8 @@ function render() {
   if(page==='Отчёты') view.innerHTML=reports();
   if(page==='Настройки') view.innerHTML=settings();
   if(page==='Финансы') view.innerHTML=financeView();
-  if(page==='Блог') {
-    const posts=life().notes.filter(n=>n.kind==='content');
-    const ideas=life().notes.filter(n=>n.kind==='idea');
-    const show = entries => entries.map(n=>'<p>'+esc(n.value)+' <small>'+esc(n.stage||'')+'</small> '+button('Изменить','note-edit',n.id)+'</p>').join('')||empty('Пока пусто.');
-    view.innerHTML='<h1>Блог</h1><div class="grid">'+card('Банк идей',show(ideas))+card('Публикации',empty('За последние 7 дней отмечено: '+posts.filter(n=>n.date>=delta(today(),-6)&&n.date<=today()&&/опублик/i.test(n.stage||'')).length)+show(posts))+'</div>';
-  }
+  if(page==='Блог') view.innerHTML=blogView();
+  if(page==='Хореография') view.innerHTML=danceView();
   if(page==='Трекеры') {
     view.innerHTML='<h1>Трекеры</h1><div class="row">'+button('Здоровье и спорт','tracker','winter',trackerTab==='winter'?'primary':'')+
       button('Учёба','tracker','study',trackerTab==='study'?'primary':'')+'</div>'+
@@ -856,6 +896,9 @@ document.addEventListener('click', async event => {
     }
   }
   if(action==='goal-new'||action==='goal-edit') goalForm(life().goals.find(x=>x.id===id));
+  if(action==='content-new') contentForm();
+  if(action==='content-edit') contentForm(life().notes.find(n=>n.id===id));
+  if(action==='dance-new') projectForm({kind:'dance',description:'Хореография'});
   if(action==='wish-new') wishForm();
   if(action==='wish-edit') wishForm(life().notes.find(n=>n.id===id));
   if(action==='project-new') projectForm();
