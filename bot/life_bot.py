@@ -115,6 +115,21 @@ def plan_message(tasks):
                            if tasks else "На сегодня можно оставить свободное время.")
 
 
+def report_message(title, result):
+    lines = [title, f"Выполнено задач: {result['completions']}", f"Тренировок: {result['workouts']}",
+             f"Занятий посещено: {result['attended']} из {result['lessons']} по расписанию",
+             f"Дней с витаминами: {result['vitamins']}"]
+    labels = {"sleepH":"Сон, ч", "mood":"Настроение", "energy":"Энергия", "steps":"Шаги", "kcal":"Записано ккал"}
+    for key, entry in result["averages"].items():
+        lines.append(f"{labels[key]}: {entry['value']} · дней с данными: {entry['days']}")
+    if result["goals"]:
+        lines += ["Активные цели"] + [g["title"] + (f" · {round(g['progress'] * 100)}%" if g["progress"] is not None else "")
+                                     for g in result["goals"][:3]]
+    if result["review"]:
+        lines += ["На пересмотр: " + ", ".join(result["review"][:5])]
+    return "\n".join(lines)
+
+
 def task_buttons(tasks):
     return {"inline_keyboard": [[{"text": "✓ " + t["title"][:45], "callback_data": "done:" + t["id"][:16]}]
                                 for t in tasks[:12]]}
@@ -162,7 +177,7 @@ def process(update, owner, life, health, study, state, inbox_write=None):
         if url and url.startswith("https://"):
             enqueue(state, "Персональный план и трекеры",
                     {"inline_keyboard": [[{"text": "Открыть vdvasina life", "web_app": {"url": url}}]]})
-        enqueue(state, "Можно написать мысль, прислать скриншот или выбрать действие.",
+        enqueue(state, "Можно написать мысль, прислать скриншот или выбрать действие.\n\n/today — сводка дня, /week — за неделю, /plan — план.",
                 {"keyboard": keyboard, "resize_keyboard": True})
         return
     if content.lower().startswith("поручение:"):
@@ -178,11 +193,10 @@ def process(update, owner, life, health, study, state, inbox_write=None):
             selected = [t for t in tasks if not t.get("done") and t.get("status") not in ("cancelled", "delegated", "archived")][:12]
         enqueue(state, plan_message(selected), task_buttons(selected))
         return
-    if content in ("Отчёт", "/отчет", "/отчёт"):
-        report = report_for(life, health, study, day, 7)
-        enqueue(state, f"Последние 7 дней\nВыполнено задач: {report['completions']}\n"
-                       f"Тренировок: {report['workouts']}\nЗанятий посещено: {report['attended']}\n"
-                       f"Задач для пересмотра: {len(report['review'])}")
+    if content in ("Отчёт", "/отчет", "/отчёт", "/today", "/week"):
+        length = 1 if content == "/today" else 7
+        result = report_for(life, health, study, day, length)
+        enqueue(state, report_message("Сегодня" if length == 1 else "Последние 7 дней", result))
         return
     if content in ("Опрос", "/ask", "/опрос"):
         survey(day.isoformat(), health, state)
@@ -317,9 +331,7 @@ def schedule(life, health, study, state, now, calendar):
             ):
                 if enabled:
                     report = report_for(life, health, study, day, length)
-                    enqueue(state, f"Итоги за {name}\nВыполнено задач: {report['completions']}\n"
-                                   f"Тренировок: {report['workouts']}\nЗанятий посещено: {report['attended']}\n"
-                                   f"Задач для пересмотра: {len(report['review'])}")
+                    enqueue(state, report_message(f"Итоги за {name}", report))
                     if name == "неделю":
                         monday = day + timedelta(days=1)
                         from life_server import week_plan
