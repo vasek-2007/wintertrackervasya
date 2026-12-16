@@ -90,9 +90,39 @@
       "messages": [
         807
       ],
-      "view_hash": "bf0251c08bb0191f78e1b50a6ccf9c3fcb8497b9435fc5389591a131ce2ed4d4"
+      "view_hash": "bf0251c08bb0191f78e1b50a6ccf9c3fcb8497b9435fc5389591a131ce2ed4d4",
+      "reminder": true
     }
   },
-  "queue": [],
-  "life_evening": "2026-12-15"
+  "queue": [
+    {
+      "text": "План дня\nНа сегодня можно оставить свободное время.",
+      "markup": {
+        "inline_keyboard": []
+      },
+      "survey": null,
+      "outbox": null
+    },
+    {
+      "text": "Можно дописать за 15.12.2026\n\nОсталось: итоги дня, питание, шаги, сон, тренировки.\n\nОстальное пришли ответом на это сообщение, можно по одному.\nНапример: заметка: спокойно закончила день",
+      "markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "Пропустить",
+              "callback_data": "skip:2026-12-15"
+            },
+            {
+              "text": "Через час",
+              "callback_data": "later:2026-12-15"
+            }
+          ]
+        ]
+      },
+      "survey": "2026-12-15",
+      "outbox": null
+    }
+  ],
+  "life_evening": "2026-12-15",
+  "life_morning": "2026-12-16"
 }
