@@ -589,14 +589,16 @@ function financeLocal() {
 
 function financeView() {
   const local=financeLocal();
-  const sheet=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+(?:[/?#]|$)/.test(local.sheet||'')?local.sheet:'';
-  const synced=app.finance.status==='connected';
+  const sheetUrl=app.finance.url||local.sheet||'';
+  const sheet=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+(?:[/?#]|$)/.test(sheetUrl)?sheetUrl:'';
+  const synced=['connected','stale'].includes(app.finance.status);
   const rows=synced?app.finance.rows.map(r=>'<p>'+esc(r.label)+' <strong>'+esc(r.value)+'</strong> <small>'+esc(r.period)+'</small></p>'):
     Object.entries(financeLabels).filter(([key])=>Number.isFinite(local[key])).map(([key,title])=>
       '<p>'+esc(title)+' <strong>'+esc(new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(local[key]))+'</strong></p>');
   const progress=!synced&&local.goal>0&&Number.isFinite(local.savings)?
     '<p>Цель накоплений · '+Math.round(local.savings/local.goal*100)+'%</p>':'';
-  return '<h1>Финансы</h1>'+card('Сводка', (synced?'':empty('Ручная сводка хранится только на этом устройстве.'))+
+  return '<h1>Финансы</h1>'+card('Сводка', (synced?empty(app.finance.status==='stale'?'Последняя сохранённая сводка Google Таблиц.':'Сводка Google Таблиц'):
+    empty(app.finance.status==='waiting'?'Ожидается первая сводка Google Таблиц.':'Ручная сводка хранится только на этом устройстве.'))+
     (local.period&&!synced?'<p><small>'+esc(local.period)+'</small></p>':'')+
     (rows.join('')||empty('Суммы пока не добавлены.'))+progress+
     (sheet?'<p><a href="'+esc(sheet)+'" target="_blank" rel="noopener noreferrer">Открыть Google Таблицу</a></p>':'')+
