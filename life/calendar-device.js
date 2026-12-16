@@ -35,23 +35,31 @@ export async function disconnectReader(unregister) {
 
 const decode = value => Uint8Array.from(atob(value), c=>c.charCodeAt(0));
 
-export async function readCalendar(read) {
+async function readSnapshot(read,path,kind,field) {
   const reader = savedReader();
-  if (!reader) return {status:'not_connected',events:[]};
+  if (!reader) return {status:'not_connected',[field]:[]};
   try {
-    const {data:snapshot} = await read(snapshotPath);
+    const {data:snapshot} = await read(path);
     const wrapped = snapshot.keys?.find(k=>k.id===reader.id);
-    if (snapshot.version!==1 || !wrapped) return {status:'waiting',events:[]};
+    if (snapshot.version!==1 || !wrapped) return {status:'waiting',[field]:[]};
     const privateKey = await crypto.subtle.importKey('jwk',reader.privateKey,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
     const bytes = await crypto.subtle.decrypt({name:'RSA-OAEP'},privateKey,decode(wrapped.key));
     const key = await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
     const plaintext = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(snapshot.iv),
-      additionalData:new TextEncoder().encode('vdvasina-life/calendar/v1')},key,decode(snapshot.ciphertext));
+      additionalData:new TextEncoder().encode('vdvasina-life/'+kind+'/v1')},key,decode(snapshot.ciphertext));
     const value = JSON.parse(new TextDecoder().decode(plaintext));
-    if (!Array.isArray(value.events) || !Number.isFinite(Date.parse(value.updated))) throw new Error('Invalid calendar');
-    const stale = Date.now()-Date.parse(value.updated)>3*60*60*1000;
-    return {status:stale?'stale':'connected',events:value.events,updated:value.updated};
+    if (!Array.isArray(value[field]) || !Number.isFinite(Date.parse(value.updated))) throw new Error('Invalid calendar');
+    const stale = Date.now()-Date.parse(value.updated)>(kind==='finance'?48:3)*60*60*1000;
+    return {status:stale?'stale':'connected',[field]:value[field],updated:value.updated,url:value.url};
   } catch (error) {
-    return {status:error.status===404?'waiting':'error',events:[]};
+    return {status:error.status===404?'waiting':'error',[field]:[]};
   }
+}
+
+export function readCalendar(read) {
+  return readSnapshot(read,snapshotPath,'calendar','events');
+}
+
+export function readFinance(read) {
+  return readSnapshot(read,'data/finance.enc.json','finance','rows');
 }
