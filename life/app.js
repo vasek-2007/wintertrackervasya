@@ -9,7 +9,7 @@ const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 const navigation = ['Сегодня', 'Задачи', '+', 'Цели', 'Ещё'];
 const areas = ['Личный бренд', 'Хореография', 'Финансы', 'Работа', 'Университет и IT', 'Здоровье', 'Личное', 'Путешествия'];
-const noteKinds = {inbox:'Входящие', idea:'Идея', note:'Заметка', assistant:'Поручение', tracker:'Для трекера', task:'Задача', goal:'Цель', content:'Публикация'};
+const noteKinds = {inbox:'Входящие', idea:'Идея', note:'Заметка', assistant:'Поручение', tracker:'Для трекера', task:'Задача', goal:'Цель', content:'Публикация', task_draft:'Черновик задачи', habit:'Привычка', wishlist:'Желание', desired_event:'Желаемое событие', value:'Личная ценность'};
 const measurements = {weight:'Вес, кг', steps:'Шаги', kcal:'Питание, ккал', p:'Белки, г', f:'Жиры, г', c:'Углеводы, г', sleepH:'Сон, ч', mood:'Настроение, 1–5', energy:'Энергия, 1–5'};
 let page = 'Сегодня';
 let app;
@@ -165,14 +165,57 @@ function openForm(title, content, commit, label = 'Сохранить') {
   if (!dialog.open) dialog.showModal();
 }
 
+const goalStates = [['Активная','Активные'],['Поддерживаемая','Поддерживающие'],['Запланированная','Запланированные'],['Отложенная','Отложенные'],['Достигнутая','Достигнутые'],['Архив','Архив']];
+
 function taskLine(t, controls = false) {
-  const state = t.status === 'delegated'?'Делегирована':t.status==='cancelled'?'Отменена':t.snooze>today()?'Отложена':'';
+  const state = t.status === 'archived'?'В архиве':t.status === 'delegated'?'Делегирована':t.status==='cancelled'?'Отменена':t.snooze>today()?'Отложена':'';
   const detail = [t.deadline?'Срок '+t.deadline:t.date?'На '+t.date:'',t.category,t.minutes+' мин',state].filter(Boolean).join(' · ');
   return '<article class="task '+(t.done?'complete':'')+'"><div class="row spread"><strong class="grow">'+esc(t.title)+'</strong>'+
-    (!t.done && !['cancelled','delegated'].includes(t.status)?button('✓','task-done',t.id):'')+
+    (!t.done && !['cancelled','delegated','archived'].includes(t.status)?button('✓','task-done',t.id):'')+
     (controls?button('Изменить','task-edit',t.id):'')+'</div><small>'+esc(detail)+'</small>'+
     (controls&&t.description?'<p>'+esc(t.description)+'</p>':'')+
-    (controls&&!t.done&&t.status!=='cancelled'?'<div class="row">'+button('Пересмотреть','task-review',t.id)+'</div>':'')+'</article>';
+    (controls&&!t.done&&!['cancelled','archived'].includes(t.status)?'<div class="row">'+button('Пересмотреть','task-review',t.id)+'</div>':'')+'</article>';
+}
+
+function projectForm(project = {}) {
+  const states = ['Запланирован','Активен','Отложен','Завершён','Архив'];
+  const content = field('Название проекта','title',project.title,'text',{required:''})+
+    area('Описание','description',project.description)+
+    select('Статус','status',opts(states),project.status)+
+    select('Цель','goal_id',[['','Без цели'],...life().goals.map(g=>[g.id,g.title])],project.goal_id)+
+    field('Срок','deadline',project.deadline,'date')+
+    field('Следующее действие','next',project.next)+area('Заметки','notes',project.notes);
+  openForm(project.id?'Изменить проект':'Новый проект',content,values=>{
+    if(!values.title.trim()) throw new Error('Введи название проекта.');
+    const data=structuredClone(life());
+    const projects=data.projects??=[];
+    const updated={...project,...values,title:values.title.trim(),id:project.id||crypto.randomUUID()};
+    const position=projects.findIndex(p=>p.id===updated.id);
+    if(position===-1) projects.push(updated);
+    else projects[position]=updated;
+    return save('life',data);
+  });
+}
+
+function projectPage() {
+  const projects=life().projects||[];
+  const renderProject = project => {
+    const tasks=life().tasks.filter(t=>t.project_id===project.id&&!['cancelled','archived'].includes(t.status));
+    const goal=life().goals.find(g=>g.id===project.goal_id);
+    const progress=tasks.length?'Готово '+tasks.filter(t=>t.done).length+' из '+tasks.length:'Задач пока нет';
+    return card(project.title,'<p><small>'+esc([project.status,project.deadline,goal?.title].filter(Boolean).join(' · '))+'</small></p>'+
+      (project.description?'<p>'+esc(project.description)+'</p>':'')+
+      (project.next?'<p>Следующее действие · '+esc(project.next)+'</p>':'')+
+      (project.notes?'<p>'+esc(project.notes)+'</p>':'')+
+      '<p><small>'+progress+'</small></p>'+tasks.map(t=>taskLine(t,true)).join('')+
+      '<div class="row">'+button('Изменить проект','project-edit',project.id)+
+      (project.status!=='Архив'?button('Добавить задачу','project-task',project.id):'')+'</div>');
+  };
+  const visible=projects.filter(p=>p.status!=='Архив');
+  const archive=projects.filter(p=>p.status==='Архив');
+  return '<div class="row spread"><h1>Проекты</h1>'+button('Новый проект','project-new',undefined,'primary')+'</div>'+
+    '<div class="grid">'+(visible.map(renderProject).join('')||empty('Проектов пока нет.'))+'</div>'+
+    (archive.length?'<details><summary>Архив проектов</summary><div class="grid">'+archive.map(renderProject).join('')+'</div></details>':'');
 }
 
 function taskForm(item = {}) {
@@ -185,8 +228,9 @@ function taskForm(item = {}) {
     field('Длительность, мин','minutes',item.minutes??15,'number',{min:1,max:1440,required:''})+
     field('Повтор через, дней','repeat_days',item.repeat_days??0,'number',{min:0,max:366,required:''})+
     field('Отложена до','snooze',item.snooze,'date')+
-    select('Статус','status',[['open','В работе'],['delegated','Делегирована'],['cancelled','Отменена']],item.status)+
-    select('Цель','goal_id',[['','Без цели'],...life().goals.map(g=>[g.id,g.title])],item.goal_id)+'</div>'+
+    select('Статус','status',[['open','В работе'],['delegated','Делегирована'],['cancelled','Отменена'],['archived','В архиве']],item.status)+
+    select('Цель','goal_id',[['','Без цели'],...life().goals.map(g=>[g.id,g.title])],item.goal_id)+
+    select('Проект','project_id',[['','Без проекта'],...(life().projects||[]).filter(p=>p.status!=='Архив'||p.id===item.project_id).map(p=>[p.id,p.title])],item.project_id)+'</div>'+
     area('Подзадачи, по одной на строку','subtasks',(item.subtasks||[]).map(s=>s.title).join('\n'))+
     (item.subtasks||[]).map((s,i)=>check(s.title,'subtask_'+i,s.done)).join('')+
     (item.done?check('Выполнена','done',true):'');
@@ -220,17 +264,22 @@ function goalProgress(goal) {
 
 function goalForm(goal = {}) {
   openForm(goal.id?'Изменить цель':'Новая цель', field('Название','title',goal.title,'text',{required:''})+
-    area('Желаемый результат','result',goal.result)+field('Срок','deadline',goal.deadline,'date')+
-    select('Статус','status',opts(['Активная','Поддерживаемая','Отложенная']),goal.status)+
+    area('Желаемый результат','result',goal.result)+field('Сфера жизни','area',goal.area)+
+    area('Почему это важно','reason',goal.reason)+field('Критерий достижения','criterion',goal.criterion)+field('Срок','deadline',goal.deadline,'date')+
+    select('Статус','status',goalStates.map(([value])=>[value,value==='Поддерживаемая'?'Поддерживающая':value]),goal.status||'Запланированная')+
     field('Следующее конкретное действие','next',goal.next)+
     '<div class="fields">'+field('Целевое значение','target',goal.target,'number',{min:0,step:'any'})+
     field('Текущее значение','measured',goal.measured,'number',{step:'any'})+'</div>'+
     area('Этапы, по одному на строку','steps',(goal.steps||[]).map(x=>x.title).join('\n'))+
     (goal.steps||[]).map((s,i)=>check('Готово · '+s.title,'step_'+i,s.done)).join(''), values=>{
     const data = structuredClone(life());
-    const updated = {...goal,id:goal.id||crypto.randomUUID(),title:values.title,result:values.result,
+    const updated = {...goal,id:goal.id||crypto.randomUUID(),title:values.title.trim(),result:values.result,area:values.area,reason:values.reason,criterion:values.criterion,
       deadline:values.deadline,status:values.status,next:values.next,
       target:values.target===''?null:Number(values.target),measured:values.measured===''?null:Number(values.measured)};
+    if(!updated.title) throw new Error('Введи название цели.');
+    if(updated.status==='Активная'&&goal.status!=='Активная'&&data.goals.filter(g=>g.status==='Активная').length>=3) {
+      throw new Error('Уже есть три активные цели. Сначала отложи одну из них.');
+    }
     updated.steps=values.steps.split('\n').map(s=>s.trim()).filter(Boolean).map(title=>{
       const i=(goal.steps||[]).findIndex(x=>x.title===title);
       return {id:i>=0?goal.steps[i].id:crypto.randomUUID(), title,done:i>=0&&Boolean(values['step_'+i])};
@@ -250,7 +299,7 @@ function goalLine(goal, controls = false) {
     (controls&&goal.result?'<p>'+esc(goal.result)+'</p>':'')+
     (progress===null?'<small>Прогресс пока без данных</small>':'<label>'+Math.round(progress*100)+'%<progress max="1" value="'+progress+'"></progress></label>')+
     (next?'<p>'+esc(next)+'</p>':'')+
-    (controls?'<small>'+esc([goal.status,goal.deadline].filter(Boolean).join(' · '))+'</small>':'')+
+    (controls?'<small>'+esc([goal.status,goal.area,goal.deadline].filter(Boolean).join(' · '))+'</small>':'')+
     (controls&&goal.history?.length?'<details><summary>История</summary>'+
       goal.history.map(h=>'<p><small>'+esc([h.date,h.action,h.status,h.progress==null?'':Math.round(h.progress*100)+'%'].filter(Boolean).join(' · '))+'</small></p>').join('')+'</details>':'')+'</article>';
 }
@@ -265,10 +314,10 @@ function periodKey() {
 function home() {
   const day = today();
   const dayPlan = life().plans?.[day];
-  const tasks = dayPlan?.tasks ? dayPlan.tasks.map(id=>life().tasks.find(t=>t.id===id)).filter(t=>t&&!t.done&&!['cancelled','delegated'].includes(t.status)) : app.dashboard.tasks;
+  const tasks = dayPlan?.declined ? [] : dayPlan?.tasks ? dayPlan.tasks.map(id=>life().tasks.find(t=>t.id===id)).filter(t=>t&&!t.done&&!['cancelled','delegated','archived'].includes(t.status)) : app.dashboard.tasks;
   const ids = new Set(tasks.map(t=>t.id));
-  const due = life().tasks.filter(t=>!t.done&&t.status!=='cancelled'&&t.deadline&&t.deadline<=delta(day,7)).sort((a,b)=>a.deadline.localeCompare(b.deadline));
-  const soon = life().tasks.filter(t=>!t.done&&t.status!=='cancelled'&&t.status!=='delegated'&&!ids.has(t.id)&&
+  const due = life().tasks.filter(t=>!t.done&&!['cancelled','archived'].includes(t.status)&&t.deadline&&t.deadline<=delta(day,7)).sort((a,b)=>a.deadline.localeCompare(b.deadline));
+  const soon = life().tasks.filter(t=>!t.done&&!['cancelled','archived'].includes(t.status)&&t.status!=='delegated'&&!ids.has(t.id)&&
     (!t.snooze||t.snooze<=day)&&(!t.start||t.start<=day)&&
     ((t.deadline && delta(t.deadline,-(t.lead??3))<=day)||(t.start===day||t.date===day)));
   const goals = life().goals.filter(g=>g.status==='Активная');
@@ -276,7 +325,7 @@ function home() {
   const dateLabel = new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(day+'T12:00Z'));
   const config = life().settings;
   const isRest = config.rest_dates?.includes(day) || ((config.vacation_start||day)<=day && (config.vacation_end||config.vacation||'')>=day);
-  return '<section class="hero"><p class="upper">'+esc(dateLabel)+'</p><h1>Сегодня</h1><p>'+esc(dayPlan?.focus||tasks[0]?.title||(isRest?'День отдыха':'Можно начать с малого'))+'</p><div class="row">'+
+  return '<section class="hero"><p class="upper">'+esc(dateLabel)+'</p><h1>Сегодня</h1><p>'+esc(dayPlan?.focus||tasks[0]?.title||(isRest?'День отдыха':dayPlan?.declined?'Сегодня без плана':'Можно начать с малого'))+'</p><div class="row">'+
     button('Выгрузить мысли','note-new',undefined,'primary')+button('Не знаю, с чего начать','starter')+'</div></section><div class="grid">'+
     card('Приоритеты',tasks.length?tasks.slice(0,3).map(t=>taskLine(t)).join(''):empty('Приоритеты на сегодня свободны.'))+
     card('Календарь',calendar())+
@@ -308,6 +357,38 @@ function inbox() {
     ' '+button('Добавить скриншот','screenshot')+'<div class="grid section-title">'+(notes.length?notes.map(n=>card(noteKinds[n.kind]||'Входящие',
       '<p>'+esc(n.value)+'</p><small>'+esc([n.date,n.stage,n.attachment,n.kind==='assistant'?n.id:''].filter(Boolean).join(' · '))+'</small>'+
       '<div class="row">'+button('Редактировать','note-edit',n.id)+(n.attachment?button('Открыть скриншот','image',n.attachment):'')+'</div>')).join(''):empty('Здесь будут мысли и сообщения из Telegram.'))+'</div>';
+}
+
+const wishStates=['Хочу','Планирую','Коплю','Куплено','Отложено','Не актуально'];
+
+function wishlist() {
+  const wishes=life().notes.filter(n=>n.kind==='wishlist');
+  return '<div class="row spread"><h1>Wishlist</h1>'+button('Добавить желание','wish-new',undefined,'primary')+'</div>'+
+    '<div class="grid">'+(wishes.map(n=>{
+      const details=[n.stage,n.wishStatus||'Хочу',n.cost==null?'':n.cost+' ₽',n.saved==null?'':'Накоплено '+n.saved+' ₽'].filter(Boolean);
+      return card(n.value,'<p><small>'+esc(details.join(' · '))+'</small></p>'+
+        (/^https?:\/\//i.test(n.url||'')?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(n.url)+'">Ссылка</a></p>':'')+
+        button('Изменить желание','wish-edit',n.id));
+    }).join('')||empty('Желаний пока нет.'))+'</div>';
+}
+
+function wishForm(wish={}) {
+  const amounts={min:0,step:'any'};
+  openForm(wish.id?'Изменить желание':'Добавить желание',
+    field('Название','value',wish.value,'text',{required:''})+
+    field('Категория','stage',wish.stage)+select('Статус','wishStatus',opts(wishStates),wish.wishStatus||'Хочу')+
+    field('Стоимость, ₽','cost',wish.cost,'number',amounts)+field('Накоплено, ₽','saved',wish.saved,'number',amounts)+
+    select('Приоритет','priority',opts(['Обычный','Высокий','Низкий']),wish.priority||'Обычный')+
+    field('Ссылка','url',wish.url,'url'), values=>{
+      if(!values.value.trim()) throw new Error('Введи название желания.');
+      if(values.url&&!/^https?:\/\//i.test(values.url)) throw new Error('Введи ссылку с https:// или http://.');
+      const data=structuredClone(life());
+      const item={...wish,...values,value:values.value.trim(),id:wish.id||crypto.randomUUID(),date:wish.date||today(),
+        kind:'wishlist',cost:values.cost===''?null:Number(values.cost),saved:values.saved===''?null:Number(values.saved)};
+      if(wish.id) data.notes[data.notes.findIndex(n=>n.id===wish.id)]=item;
+      else data.notes.push(item);
+      return save('life',data);
+    });
 }
 
 function noteForm(item = {}) {
@@ -345,8 +426,10 @@ function planView() {
     '</div><div class="grid section-title">'+card(titles[period],'<p><small>'+esc(key)+'</small></p>'+
       (stored?.focus?'<p>'+esc(stored.focus)+'</p>':'')+(stored?.notes?'<p>'+esc(stored.notes)+'</p>':'')+
       ((stored?.tasks||[]).length?stored.tasks.map(id=>life().tasks.find(t=>t.id===id)).filter(Boolean).map(t=>taskLine(t)).join(''):'')+
-      button('Редактировать план','plan-edit'))+
-    card('Предложение',weekly||monthly||(suggested.length?suggested.map(t=>taskLine(t)).join(''):empty('Система пока не предложила задачи на этот период.')))+
+      (stored?.declined?empty('На этот день план поставлен на паузу.'):'')+button('Редактировать план','plan-edit')+
+      (period==='day'?button(stored?.declined?'Вернуть план дня':'Сегодня без плана','plan-decline'):'')+
+      (!stored?.declined&&period!=='month'&&suggested.length?button('Принять предложение','plan-accept'):'') )+
+    card('Предложение',stored?.declined?empty('План дня на паузе.'):weekly||monthly||(suggested.length?suggested.map(t=>taskLine(t)).join(''):empty('Система пока не предложила задачи на этот период.')))+
     card('Предстоящие события',upcoming.length?upcoming.map(e=>'<p>'+esc(e.days[0]+' · '+e.title)+'</p>').join(''):empty('Событий для планирования пока нет.'))+'</div>';
 }
 
@@ -354,7 +437,7 @@ function editPlan() {
   const key=periodKey();
   const stored=life().plans?.[key]||{};
   const suggested=period==='day'?app.dashboard.tasks.map(t=>t.id):period==='week'?app.dashboard.week.flatMap(slot=>slot.tasks.map(t=>t.id)):[];
-  const valid=life().tasks.filter(t=>!t.done&&!['cancelled','delegated'].includes(t.status));
+  const valid=life().tasks.filter(t=>!t.done&&!['cancelled','delegated','archived'].includes(t.status));
   openForm('Редактировать план',field('Фокус','focus',stored.focus)+area('Что важно учесть','notes',stored.notes)+
     valid.map((t,i)=>check(t.title,'task_'+i,(stored.tasks||suggested).includes(t.id))).join(''),values=>{
     const data=structuredClone(life());
@@ -379,12 +462,99 @@ function settings() {
   const cfg=life().settings;
   return '<h1>Настройки</h1><div class="grid">'+card('Уведомления','<p>'+esc(cfg.timezone||'Europe/Moscow')+
     ' · '+esc(cfg.morning||'10:00')+' / '+esc(cfg.evening||'23:00')+'</p>'+button('Расписание и отдых','settings-edit'))+
-    card('Данные','<div class="row">'+button('Скачать резервную копию','backup')+button('Обновить','refresh')+'</div>')+
+    card('Данные','<div class="row">'+button('Скачать резервную копию','backup')+button('Импорт JSON','import-json')+button('Обновить','refresh')+'</div>')+
     (app.github?card('Запись подключена','<p>GitHub · vdvasina-life</p><div class="row">'+button('Изменить ключ','github-key')+
       button('Удалить ключ из vdvasina life','github-forget')+'</div>')+
       card('Google Calendar',app.calendar.status==='not_connected'
         ?button('Подключить Google Calendar','calendar-connect')
         :button('Отключить календарь на этом устройстве','calendar-disconnect')):'')+'</div>';
+}
+
+function prepareImport(input) {
+  const bundle=input?.life?.data??input?.life??input;
+  const keys=['goals','projects','tasks','notes'];
+  const incoming=Object.fromEntries(keys.map(key=>[key,[]]));
+  let rejected=0;
+  if(Array.isArray(input?.records)) {
+    for(const entry of input.records) {
+      if(!entry||typeof entry.title!=='string') {rejected++;continue;}
+      const area=Array.isArray(entry.areas)?entry.areas.filter(x=>typeof x==='string').join(', '):'';
+      const id=entry.id;
+      if(entry.kind==='goal') incoming.goals.push({id,title:entry.title,area,status:'Запланированная',steps:[]});
+      else if(entry.kind==='project') incoming.projects.push({id,title:entry.title,description:area,status:'Запланирован'});
+      else if(['task_draft','habit','wishlist','desired_event','value','note'].includes(entry.kind)) {
+        incoming.notes.push({id,value:entry.title,kind:entry.kind,stage:area});
+      } else rejected++;
+    }
+  } else {
+    if(!bundle||!keys.some(key=>Array.isArray(bundle[key]))) throw new Error('В файле нет поддерживаемых записей.');
+    for(const key of keys) incoming[key]=Array.isArray(bundle[key])?bundle[key]:[];
+  }
+  const data=structuredClone(life());
+  const counts={};
+  let duplicates=0;
+  for(const key of keys) {
+    const target=data[key]??=[];
+    const existing=new Set(target.map(item=>item.id));
+    counts[key]=0;
+    for(const item of incoming[key]) {
+      const field=key==='notes'?'value':'title';
+      if(!item||typeof item.id!=='string'||!item.id.trim()||typeof item[field]!=='string'||!item[field].trim()) {
+        rejected++;continue;
+      }
+      if(existing.has(item.id)) {duplicates++;continue;}
+      const textKeys=['description','deadline','date','start','snooze','area','reason','criterion','result','next',
+        'notes','goal_id','project_id','status','kind','stage','category','created','completed_on'];
+      const entry={id:item.id,[field]:item[field]};
+      for(const field of textKeys) if(typeof item[field]==='string') entry[field]=item[field];
+      for(const field of ['target','measured','priority','repeat_days','deferrals','minutes','lead']) {
+        if(typeof item[field]==='number'&&Number.isFinite(item[field])) entry[field]=item[field];
+      }
+      if(typeof item.done==='boolean') entry.done=item.done;
+      for(const field of ['steps','subtasks']) if(Array.isArray(item[field])) {
+        entry[field]=item[field].filter(x=>x&&typeof x.title==='string').map(x=>({
+          id:typeof x.id==='string'?x.id:crypto.randomUUID(),title:x.title,done:x.done===true
+        }));
+      }
+      if(key==='goals'&&entry.status==='Активная') entry.status='Запланированная';
+      if(key==='notes'&&entry.kind==='assistant') entry.kind='note';
+      target.push(entry);
+      existing.add(item.id);
+      counts[key]++;
+    }
+  }
+  return {data,counts,duplicates,rejected};
+}
+
+function importJson() {
+  openForm('Импорт JSON','<p>Импорт добавляет цели, проекты, задачи и заметки. Записи с тем же ID сохраняются как есть.</p>'+
+    '<label>Файл JSON<input name="import_file" type="file" accept=".json,application/json" required></label>'+
+    '<div id="import-preview" aria-live="polite"></div>',null);
+  const form=dialog.querySelector('form');
+  const input=form.elements.namedItem('import_file');
+  input.onchange=async()=>{
+    const file=input.files[0];
+    const preview=$('import-preview');
+    try {
+      if(!file||file.size>2*1024*1024) throw new Error('Выбери JSON-файл до 2 МБ.');
+      const raw=JSON.parse(await file.text());
+      if(input.files[0]!==file) return;
+      const result=prepareImport(raw);
+      const labels={goals:'Цели',projects:'Проекты',tasks:'Задачи',notes:'Заметки'};
+      preview.innerHTML=Object.entries(result.counts).map(([key,count])=>'<p>'+labels[key]+' · '+count+'</p>').join('')+
+        '<p>Совпали по ID · '+result.duplicates+'<br>Пропущены · '+result.rejected+'</p>'+
+        (Object.values(result.counts).some(Boolean)?'<button type="button" class="primary">Добавить записи</button>':'');
+      const commit=preview.querySelector('button');
+      if(commit) commit.onclick=async()=>{
+        commit.disabled=true;
+        const latest=prepareImport(raw);
+        if(await save('life',latest.data)){dialog.close();await refresh();}
+        else commit.disabled=false;
+      };
+    } catch (error) {
+      if(input.files[0]===file) preview.textContent=error instanceof SyntaxError?'Файл не является корректным JSON.':error.message;
+    }
+  };
 }
 
 function editGithubKey() {
@@ -445,23 +615,26 @@ function render() {
   $('navigation').innerHTML=navigation.map(p=>'<button data-page="'+esc(p)+'" '+(p===page?'aria-current="page"':'')+(p==='+'?' class="plus" aria-label="Добавить"':'')+'>'+esc(p)+'</button>').join('');
   if (page==='Сегодня') view.innerHTML=home();
   if (page==='Задачи') {
-    const active=life().tasks.filter(t=>!t.done&&t.status!=='cancelled');
+    const active=life().tasks.filter(t=>!t.done&&!['cancelled','archived'].includes(t.status));
     const review=active.filter(t=>t.deferrals>=3 || (t.date&&t.date<today()) || (t.deadline&&t.deadline<today()));
     view.innerHTML='<div class="row spread"><h1>Задачи</h1>'+button('Новая задача','task-new',undefined,'primary')+'</div>'+
       (review.length?card('Пересмотр',review.map(t=>taskLine(t,true)).join('')):'')+
       '<div class="grid section-title">'+card('В списке',active.length?active.map(t=>taskLine(t,true)).join(''):empty('Список свободен.'))+
-      card('Завершённые и отменённые',life().tasks.filter(t=>t.done||t.status==='cancelled').map(t=>taskLine(t,true)).join('')||empty('История пока пуста.'))+'</div>';
+      card('Завершённые и отменённые',life().tasks.filter(t=>t.status!=='archived'&&(t.done||t.status==='cancelled')).map(t=>taskLine(t,true)).join('')||empty('История пока пуста.'))+'</div>'+
+      '<details><summary>Архив задач</summary>'+(life().tasks.filter(t=>t.status==='archived').map(t=>taskLine(t,true)).join('')||empty('Архив пуст.'))+'</details>';
   }
   if(page==='Цели') {
     const goals=life().goals;
     const active=goals.filter(g=>g.status==='Активная');
     view.innerHTML='<div class="row spread"><h1>Цели</h1>'+button('Новая цель','goal-new',undefined,'primary')+'</div>'+
       (active.length>3?empty('Сейчас активны '+active.length+' целей. Можно оставить до трёх в фокусе.'):'')+
-      '<div class="grid">'+[['Активная','Активные'],['Поддерживаемая','Поддерживаемые'],['Отложенная','Отложенные']].map(([key,title])=>
+      '<div class="grid">'+goalStates.map(([key,title])=>
         card(title,goals.filter(g=>g.status===key).map(g=>goalLine(g,true)).join('')||empty('Пока пусто.'))).join('')+'</div>';
   }
-  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Трекеры','Планирование','Отчёты','Финансы','Блог','Настройки'].map(jump).join('')+'</div>';
+  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Трекеры','Проекты','Планирование','Отчёты','Финансы','Блог','Wishlist','Настройки'].map(jump).join('')+'</div>';
   if(page==='Входящие') view.innerHTML=inbox();
+  if(page==='Wishlist') view.innerHTML=wishlist();
+  if(page==='Проекты') view.innerHTML=projectPage();
   if(page==='Планирование') view.innerHTML=planView();
   if(page==='Отчёты') view.innerHTML=reports();
   if(page==='Настройки') view.innerHTML=settings();
@@ -569,11 +742,37 @@ document.addEventListener('click', async event => {
     }
   }
   if(action==='goal-new'||action==='goal-edit') goalForm(life().goals.find(x=>x.id===id));
+  if(action==='wish-new') wishForm();
+  if(action==='wish-edit') wishForm(life().notes.find(n=>n.id===id));
+  if(action==='project-new') projectForm();
+  if(action==='project-edit') {
+    const project=(life().projects||[]).find(p=>p.id===id);
+    if(project) projectForm(project);
+  }
+  if(action==='project-task') {
+    const project=(life().projects||[]).find(p=>p.id===id);
+    if(project) taskForm({project_id:project.id,goal_id:project.goal_id});
+  }
   if(action==='note-new'||action==='note-edit') noteForm(life().notes.find(x=>x.id===id));
   if(action==='tracker'&&!writing) {trackerTab=id;render();}
   if(action==='health-edit') trackEdit();
   if(action==='period') {period=id;render();}
   if(action==='plan-edit') editPlan();
+  if(action==='plan-decline'&&!writing) updateLife(data=>{
+    const key=periodKey();
+    const plans=data.plans??={};
+    const stored=plans[key]??={};
+    stored.declined=!stored.declined;
+  });
+  if(action==='plan-accept'&&!writing) updateLife(data=>{
+    const key=periodKey();
+    const plans=data.plans??={};
+    const stored=plans[key]??={};
+    const suggested=period==='day'?app.dashboard.tasks:app.dashboard.week.flatMap(slot=>slot.tasks);
+    stored.tasks=[...new Set(suggested.map(t=>t.id))];
+    stored.declined=false;
+  });
+  if(action==='import-json') importJson();
   if(action==='settings-edit') editSettings();
   if(action==='calendar-connect'&&!writing) {
     target.disabled=true;

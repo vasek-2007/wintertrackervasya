@@ -48,7 +48,7 @@ export function encryptCalendar(readers, events, now = new Date()) {
   return {version:1,iv:iv.toString('base64'),ciphertext:bytes.toString('base64'),keys};
 }
 
-if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+if (typeof process !== 'undefined' && process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   let input='';
   for await (const chunk of process.stdin) input+=chunk;
   const {readers,events}=JSON.parse(input);

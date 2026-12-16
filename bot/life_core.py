@@ -32,7 +32,7 @@ def minutes(task):
 
 
 def eligible(task, day):
-    if task.get("done") or task.get("status") in ("cancelled", "delegated", "done"):
+    if task.get("done") or task.get("status") in ("cancelled", "delegated", "done", "archived"):
         return False
     if any(d and day < d for d in map(as_date, (task.get("start"), task.get("snooze"), task.get("date")))):
         return False
@@ -120,7 +120,7 @@ def report_for(life, health, study, day, length):
     rows = [v for k, v in health.items() if k in window]
     tasks = life.get("tasks", [])
     completions = sum(sum(d in window for d in (t.get("completions") or [t.get("completed_on")])) for t in tasks)
-    deferred = [t["title"] for t in tasks if not t.get("done") and t.get("status") != "cancelled" and t.get("deferrals", 0) >= 3]
+    deferred = [t["title"] for t in tasks if not t.get("done") and t.get("status") not in ("cancelled", "archived") and t.get("deferrals", 0) >= 3]
     averages = {}
     for key in ("sleepH", "mood", "energy", "steps", "kcal"):
         values = [d[key] for d in rows if isinstance(d.get(key), (int, float))]

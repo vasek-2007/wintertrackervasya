@@ -147,7 +147,7 @@ function dashboard({life,days,study}, calendar) {
     const lowEnergy = (health[day]?.energy||3)<=2 || (health[day]?.mood||3)<=2;
     const count = significant?1:lowEnergy?2:3;
     let budget = Math.max(10,(significant?25:lowEnergy?35:90)-30*lessonCount-Math.floor(busy/3));
-    const candidates = life.tasks.filter(t=>!assigned.has(t.id)&&!t.done&&!['cancelled','delegated','done'].includes(t.status)
+    const candidates = life.tasks.filter(t=>!assigned.has(t.id)&&!t.done&&!['cancelled','delegated','done','archived'].includes(t.status)
       && ![t.start,t.date,t.snooze].some(date=>date&&date>day)
       && (!t.deadline||t.deadline<=shift(day,Number(t.lead??3))));
     candidates.sort((a,b)=>compare(a.deadline||a.date||'z',b.deadline||b.date||'z') ||
@@ -181,7 +181,7 @@ function dashboard({life,days,study}, calendar) {
     }
     const l = lessons.filter(lesson=>inWindow(lesson.date));
     return {averages,lessons:l.length,attended:l.filter(x=>x.status==='went').length,
-      review:life.tasks.filter(task=>!task.done&&task.status!=='cancelled'&&task.deferrals>=3).map(task=>task.title),
+      review:life.tasks.filter(task=>!task.done&&!['cancelled','archived'].includes(task.status)&&task.deferrals>=3).map(task=>task.title),
       completions:life.tasks.flatMap(t=>t.completions||[t.completed_on]).filter(inWindow).length,
       vitamins:rows.filter(r=>r.vitamins===true).length,workouts:rows.reduce((n,r)=>n+(r.workouts||[]).length,0)};
   });

@@ -175,7 +175,7 @@ def process(update, owner, life, health, study, state, inbox_write=None):
     if content in ("План", "/plan", "/план", "Задачи"):
         selected = plan(life, day, health.get(day.isoformat()))
         if content == "Задачи":
-            selected = [t for t in tasks if not t.get("done") and t.get("status") not in ("cancelled", "delegated")][:12]
+            selected = [t for t in tasks if not t.get("done") and t.get("status") not in ("cancelled", "delegated", "archived")][:12]
         enqueue(state, plan_message(selected), task_buttons(selected))
         return
     if content in ("Отчёт", "/отчет", "/отчёт"):
@@ -214,14 +214,14 @@ def process(update, owner, life, health, study, state, inbox_write=None):
             tasks.append({"id": new_id, "title": head if deadline else tail, "deadline": deadline,
                           "done": False, "minutes": 15, "lead": 3, "created": day.isoformat()})
         elif kind == "goal":
-            life["goals"].append({"id": new_id, "title": tail, "status": "Активная", "steps": [],
+            life["goals"].append({"id": new_id, "title": tail, "status": "Запланированная", "steps": [],
                                   "history": [{"date": day.isoformat(), "action": "Создана"}]})
         else:
             life["notes"].append({"id": new_id, "value": tail, "date": day.isoformat(), "kind": "inbox"})
         enqueue(state, "Сохранила.")
         return
     if cmd in ("/done", "/готово") and tail:
-        matches = [t for t in tasks if not t.get("done") and t["id"].startswith(tail)]
+        matches = [t for t in tasks if not t.get("done") and t.get("status") != "archived" and t["id"].startswith(tail)]
         if len(matches) == 1:
             complete(matches[0], day)
             enqueue(state, "Готово · " + matches[0]["title"])
@@ -292,10 +292,16 @@ def schedule(life, health, study, state, now, calendar):
             if now.time() >= at.fromisoformat(cfg.get("evening") or "23:00"):
                 continue
             from life_server import agenda
-            selection = agenda(life, health, study, calendar, day)["tasks"]
-            enqueue(state, plan_message(selection), task_buttons(selection))
-            for task in selection:
-                task["last_suggested"] = iso
+            saved_plan = life.get("plans",{}).get(iso,{})
+            if not saved_plan.get("declined"):
+                selection = agenda(life, health, study, calendar, day)["tasks"]
+                if "tasks" in saved_plan:
+                    tasks_by_id = {t["id"]:t for t in life["tasks"] if not t.get("done")
+                                   and t.get("status") not in ("cancelled","archived","delegated")}
+                    selection = [tasks_by_id[key] for key in saved_plan["tasks"] if key in tasks_by_id][:3]
+                enqueue(state, plan_message(selection), task_buttons(selection))
+                for task in selection:
+                    task["last_suggested"] = iso
             previous_day = day - timedelta(days=1)
             yesterday = previous_day.isoformat()
             previous = state.get("surveys", {}).get(yesterday, {})
