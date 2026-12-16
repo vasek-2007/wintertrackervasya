@@ -13,6 +13,7 @@ const assert=require('node:assert/strict');
  if(process.env.LIFE_SCREENSHOTS) await mobile.screenshot({path:process.env.LIFE_SCREENSHOTS+'/mobile.png',fullPage:true});
  assert(await mobile.locator('body').evaluate(e=>e.scrollWidth<=390));
  await mobile.getByRole('button',{name:'Не знаю, с чего начать'}).click();
+ await mobile.getByRole('button',{name:'5 минут',exact:true}).click();
  await mobile.getByRole('dialog',{name:'Один маленький шаг'}).waitFor();
  await mobile.getByRole('button',{name:'Закрыть'}).click();
  await mobile.getByRole('button',{name:'Добавить',exact:true}).click();
