@@ -9,7 +9,7 @@ import time
 from uuid import uuid4
 
 import tracker_bot as legacy
-from life_core import eligible, complete, local_now, missing, plan, reply_date, report_for, resting, SURVEY
+from life_core import as_date, eligible, complete, local_now, missing, plan, reply_date, report_for, resting, SURVEY
 from life_google import read as google_read
 
 MENU = [["План", "Задачи"], ["Добавить задачу", "Создать цель"], ["Заметка", "Опрос"], ["Отчёт", "Посещаемость"]]
@@ -131,8 +131,32 @@ def report_message(title, result):
 
 
 def task_buttons(tasks):
-    return {"inline_keyboard": [[{"text": "✓ " + t["title"][:45], "callback_data": "done:" + t["id"][:16]}]
-                                for t in tasks[:12]]}
+    return {"inline_keyboard": [[{"text":"✓ "+t["title"][:35],"callback_data":"done:"+t["id"][:16]},
+                                {"text":"Перенести","callback_data":"move:"+t["id"][:16]}]
+                               for t in tasks[:12]]}
+
+
+def movable(tasks, prefix):
+    matches = [t for t in tasks if prefix and t["id"].startswith(prefix) and not t.get("done")
+               and t.get("status") not in ("cancelled","archived","delegated")]
+    return matches[0] if len(matches)==1 else None
+
+
+def move_task(task, target, day, state):
+    if not task or not target or target<=day:
+        enqueue(state,"Выбери задачу и будущую дату.")
+        return
+    iso = target.isoformat()
+    if task.get("snooze") != iso:
+        task["snooze"] = iso
+        if task.get("date"):
+            task["date"] = iso
+        task["deferrals"] = task.get("deferrals",0)+1
+    deadline = task.get("deadline")
+    message = f"Перенесла «{task['title']}» на {target:%d.%m.%Y}."
+    if deadline and deadline < iso:
+        message += f" Дедлайн остаётся {deadline}."
+    enqueue(state,message)
 
 
 def process(update, owner, life, health, study, state, inbox_write=None):
@@ -157,6 +181,20 @@ def process(update, owner, life, health, study, state, inbox_write=None):
             if len(matches) == 1:
                 complete(matches[0], day)
                 enqueue(state, f"Готово · {matches[0]['title']}")
+        elif action == "move":
+            task = movable(tasks,value)
+            if task:
+                prefix = task["id"][:16]
+                tomorrow = day + timedelta(days=1)
+                week = day + timedelta(days=7)
+                enqueue(state,f"На когда перенести «{task['title']}»?\nДругая дата: /перенести {prefix} ГГГГ-ММ-ДД",
+                        {"inline_keyboard":[[
+                            {"text":"Завтра","callback_data":f"move-on:{prefix}:{tomorrow}"},
+                            {"text":"Через неделю","callback_data":f"move-on:{prefix}:{week}"}
+                        ]]})
+        elif action == "move-on":
+            prefix, _, target = value.partition(":")
+            move_task(movable(tasks,prefix),as_date(target),day,state)
         elif action == "lesson":
             lesson_id, _, status = value.partition(":")
             lesson = next((l for l in study.get("lessons", []) if l["id"] == lesson_id), None)
@@ -223,7 +261,6 @@ def process(update, owner, life, health, study, state, inbox_write=None):
         new_id = str(uuid4())
         if kind == "task":
             head, _, candidate = tail.rpartition(" ")
-            from life_core import as_date
             deadline = candidate if head and as_date(candidate) else ""
             tasks.append({"id": new_id, "title": head if deadline else tail, "deadline": deadline,
                           "done": False, "minutes": 15, "lead": 3, "created": day.isoformat()})
@@ -233,6 +270,10 @@ def process(update, owner, life, health, study, state, inbox_write=None):
         else:
             life["notes"].append({"id": new_id, "value": tail, "date": day.isoformat(), "kind": "inbox"})
         enqueue(state, "Сохранила.")
+        return
+    if cmd in ("/move", "/перенести"):
+        prefix, _, target = tail.partition(" ")
+        move_task(movable(tasks,prefix),as_date(target.strip()),day,state)
         return
     if cmd in ("/done", "/готово") and tail:
         matches = [t for t in tasks if not t.get("done") and t.get("status") != "archived" and t["id"].startswith(tail)]
