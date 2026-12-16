@@ -3,7 +3,6 @@ import {createPublicKey, publicEncrypt, constants, randomBytes, createCipheriv} 
 import {pathToFileURL} from 'node:url';
 
 const LOCAL = 'Europe/Moscow';
-const context = Buffer.from('vdvasina-life/calendar/v1');
 const dateKey = new Intl.DateTimeFormat('sv-SE',{timeZone:LOCAL,dateStyle:'short'});
 const timeLabel = new Intl.DateTimeFormat('ru-RU',{timeZone:LOCAL,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 
@@ -29,16 +28,15 @@ function asSiteEvent(event) {
     free:event.transparency==='transparent',important:allDay||/экзамен|перел[её]т|трениров|зач[её]т/i.test(title)};
 }
 
-export function encryptCalendar(readers, events, now = new Date()) {
-  if (!Array.isArray(readers)||readers.length<1||readers.length>8||!Array.isArray(events)) {
+function seal(readers, payload, kind) {
+  if (!Array.isArray(readers)||readers.length<1||readers.length>8) {
     throw new Error('No registered calendar readers or invalid events');
   }
   const aes=randomBytes(32);
   const iv=randomBytes(12);
   const cipher=createCipheriv('aes-256-gcm',aes,iv);
-  cipher.setAAD(context);
-  const clean=events.map(asSiteEvent).filter(Boolean);
-  const bytes=Buffer.concat([cipher.update(JSON.stringify({updated:now.toISOString(),events:clean}),'utf8'),cipher.final(),cipher.getAuthTag()]);
+  cipher.setAAD(Buffer.from('vdvasina-life/'+kind+'/v1'));
+  const bytes=Buffer.concat([cipher.update(JSON.stringify(payload),'utf8'),cipher.final(),cipher.getAuthTag()]);
   const keys=readers.map(reader=>{
     if (!/^[\da-f-]{36}$/i.test(reader.id)||reader.key?.kty!=='RSA'||reader.key.d) throw new Error('Invalid reader');
     const key=createPublicKey({key:reader.key,format:'jwk'});
@@ -46,6 +44,17 @@ export function encryptCalendar(readers, events, now = new Date()) {
     return {id:reader.id,key:publicEncrypt({key,oaepHash:'sha256',padding:constants.RSA_PKCS1_OAEP_PADDING},aes).toString('base64')};
   });
   return {version:1,iv:iv.toString('base64'),ciphertext:bytes.toString('base64'),keys};
+}
+
+export function encryptCalendar(readers, events, now = new Date()) {
+  return seal(readers,{updated:now.toISOString(),events:events.map(asSiteEvent).filter(Boolean)},'calendar');
+}
+
+export function encryptFinance(readers, rows, url, now = new Date()) {
+  if(!Array.isArray(rows)||!rows.every(row=>typeof row.label==='string'&&Number.isFinite(row.value))) {
+    throw new Error('Invalid finance summary');
+  }
+  return seal(readers,{updated:now.toISOString(),rows,url},'finance');
 }
 
 if (typeof process !== 'undefined' && process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
