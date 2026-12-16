@@ -1,4 +1,5 @@
 """Shared planning and survey rules for the bot and Mini App."""
+from calendar import monthrange
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import re
@@ -63,13 +64,34 @@ def plan(life, day, health=None, busy=0, significant=False):
 
 
 def complete(task, day):
-    task.setdefault("completions", []).append(day.isoformat())
-    repeat = int(task.get("repeat_days") or 0)
-    if repeat <= 0:
+    history = task.setdefault("completions", [])
+    if day.isoformat() in history:
+        return
+    history.append(day.isoformat())
+    mode = task.get("repeat_mode")
+    next_day = None
+    if mode == "monthly":
+        reference = next((value for value in map(as_date,
+                         (task.get("date"),task.get("deadline"),task.get("start"))) if value), day)
+        anchor = task.get("repeat_anchor") or reference.day
+        task["repeat_anchor"] = anchor
+        year, month = (day.year + 1, 1) if day.month == 12 else (day.year, day.month + 1)
+        next_day = date(year, month, min(anchor, monthrange(year,month)[1]))
+    elif mode == "weekdays":
+        weekdays = task.get("repeat_weekdays") or []
+        for offset in range(1,8):
+            candidate = day + timedelta(days=offset)
+            if candidate.isoweekday() in weekdays:
+                next_day = candidate
+                break
+    else:
+        repeat = {"daily":1,"weekly":7,"none":0}.get(mode, int(task.get("repeat_days") or 0))
+        if repeat > 0:
+            next_day = day + timedelta(days=repeat)
+    if next_day is None:
         task["done"] = True
         task["completed_on"] = day.isoformat()
         return
-    next_day = day + timedelta(days=repeat)
     for field in ("date", "deadline"):
         if task.get(field):
             task[field] = next_day.isoformat()
