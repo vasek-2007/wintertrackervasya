@@ -140,6 +140,9 @@ let writes=0;
     assert.equal(docs['data/life.json'].goals.find(g=>g.id===duplicate).title,'Регулярные публикации');
     assert.equal(docs['data/life.json'].goals.find(g=>g.id==='test-import-goal').status,'Запланированная');
     assert.equal(docs['data/life.json'].notes.find(n=>n.id==='test-import-note').kind,'task_draft');
+    await page.setViewportSize({width:1280,height:900});
+    await page.locator('#navigation').getByRole('button',{name:'База 2027'}).click();
+    await page.getByRole('heading',{name:'База 2027',exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('GitHub Pages mode: credential remembered, branch and SHA enforced, goal persisted, conflict retained as draft, encrypted Google Calendar displayed.');
   } finally {

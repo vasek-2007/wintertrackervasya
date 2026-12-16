@@ -8,6 +8,7 @@ const dialog = $('dialog');
 const telegram = window.Telegram?.WebApp;
 telegram?.ready();
 const navigation = ['Сегодня', 'Задачи', '+', 'Цели', 'Ещё'];
+const desktopNavigation=['Проекты','Планирование','Трекеры','База 2027','Wishlist','Путешествия','Входящие','Отчёты','Настройки'];
 const areas = ['Личный бренд', 'Хореография', 'Финансы', 'Работа', 'Университет и IT', 'Здоровье', 'Личное', 'Путешествия'];
 const noteKinds = {inbox:'Входящие', idea:'Идея', note:'Заметка', assistant:'Поручение', tracker:'Для трекера', task:'Задача', goal:'Цель', content:'Публикация', task_draft:'Черновик задачи', habit:'Привычка', wishlist:'Желание', desired_event:'Желаемое событие', value:'Личная ценность'};
 const measurements = {weight:'Вес, кг', steps:'Шаги', kcal:'Питание, ккал', p:'Белки, г', f:'Жиры, г', c:'Углеводы, г', sleepH:'Сон, ч', mood:'Настроение, 1–5', energy:'Энергия, 1–5'};
@@ -624,7 +625,7 @@ function trackEdit() {
 
 function render() {
   if (!app) return;
-  $('navigation').innerHTML=navigation.map(p=>'<button data-page="'+esc(p)+'" '+(p===page?'aria-current="page"':'')+(p==='+'?' class="plus" aria-label="Добавить"':'')+'>'+esc(p)+'</button>').join('');
+  $('navigation').innerHTML=[...navigation,...desktopNavigation].map(p=>'<button '+(desktopNavigation.includes(p)?'class="desktop-nav" ':'')+'data-page="'+esc(p)+'" '+(p===page?'aria-current="page"':'')+(p==='+'?' class="plus" aria-label="Добавить"':'')+'>'+esc(p)+'</button>').join('');
   if (page==='Сегодня') view.innerHTML=home();
   if (page==='Задачи') {
     const active=life().tasks.filter(t=>!t.done&&!['cancelled','archived'].includes(t.status));

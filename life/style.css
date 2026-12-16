@@ -26,3 +26,13 @@ progress{width:100%;accent-color:var(--pink)}dialog{width:min(calc(100% - 24px),
 @media(min-width:740px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.full{grid-column:1/-1}.task-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){.fields{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+#navigation .desktop-nav{display:none}
+@media(min-width:1050px){
+  body{padding-left:220px}
+  main{padding-bottom:40px}
+  #navigation{inset:0 auto 0 0;width:220px;display:flex;flex-direction:column;justify-content:flex-start;
+    padding:24px 12px;overflow:auto;border-top:0;border-right:1px solid var(--line);gap:5px}
+  #navigation button,#navigation .plus{flex:none;min-height:44px;width:100%;max-width:none;text-align:left;padding:7px 12px}
+  #navigation .plus{font-size:20px}
+  #navigation .desktop-nav{display:block}
+}
