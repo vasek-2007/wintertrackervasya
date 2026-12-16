@@ -17,6 +17,7 @@ let app;
 let access = '';
 let trackerTab = 'winter';
 let period = 'day';
+let planDate = '';
 let selectedHealthDate = '';
 let pending = Promise.resolve();
 let writing = 0;
@@ -413,8 +414,7 @@ function danceView() {
     card('Задачи',tasks.map(t=>taskLine(t,true)).join('')||empty('Задач пока нет.'))+'</div>';
 }
 
-function periodKey() {
-  const date = today();
+function periodKey(date = planDate||today()) {
   if (period==='month') return date.slice(0,7);
   if (period==='week') return delta(date,-((new Date(date+'T12:00Z').getUTCDay()+6)%7));
   return date;
@@ -534,21 +534,41 @@ function noteForm(item = {}) {
   });
 }
 
+function shiftPlan(direction) {
+  const key=periodKey();
+  if(period==='month') {
+    const date=new Date(key+'-01T12:00Z');
+    date.setUTCMonth(date.getUTCMonth()+direction);
+    planDate=date.toISOString().slice(0,10);
+  } else planDate=delta(key,direction*(period==='week'?7:1));
+}
+
+function planSuggestions(key) {
+  if(period==='day') return key===today()?app.dashboard.tasks:[];
+  if(period!=='week') return [];
+  if(key===periodKey(today())) return app.dashboard.week.flatMap(slot=>slot.tasks);
+  const living=life().tasks.filter(t=>!t.done&&!['cancelled','delegated','archived'].includes(t.status));
+  return (life().weekly_suggestions?.[key]||[]).map(id=>living.find(t=>t.id===id)).filter(Boolean);
+}
+
 function planView() {
   const key=periodKey();
   const stored=life().plans?.[key];
   const titles={day:'День',week:'Неделя',month:'Месяц'};
   const upcoming=(app.calendar.events||[]).filter(e=>e.days.some(d=>d>=today())).slice(0,8);
-  const suggested=period==='day'?app.dashboard.tasks:period==='week'?app.dashboard.week.flatMap(slot=>slot.tasks):[];
-  const weekly=period==='week'?app.dashboard.week.filter(slot=>slot.tasks.length).map(slot=>
+  const suggested=planSuggestions(key);
+  const weekly=period==='week'&&key===periodKey(today())?app.dashboard.week.filter(slot=>slot.tasks.length).map(slot=>
     '<p><small>'+esc(slot.date)+'</small></p>'+slot.tasks.map(t=>taskLine(t)).join('')).join(''):'';
   const monthly=period==='month'?life().goals.filter(g=>g.status==='Активная').slice(0,3).map(g=>goalLine(g)).join(''):'';
   return '<h1>Планирование</h1><div class="row">'+Object.entries(titles).map(([v,label])=>button(label,'period',v,v===period?'primary':'')).join('')+
+    '</div><div class="row section-title">'+button('← Назад','plan-shift','-1')+
+    button('Текущий период','plan-shift','0')+button('Вперёд →','plan-shift','1')+
     '</div><div class="grid section-title">'+card(titles[period],'<p><small>'+esc(key)+'</small></p>'+
       (stored?.focus?'<p>'+esc(stored.focus)+'</p>':'')+(stored?.notes?'<p>'+esc(stored.notes)+'</p>':'')+
-      ((stored?.tasks||[]).length?stored.tasks.map(id=>life().tasks.find(t=>t.id===id)).filter(Boolean).map(t=>taskLine(t)).join(''):'')+
+      ((stored?.tasks||[]).length?stored.tasks.map(id=>life().tasks.find(t=>t.id===id)).filter(Boolean).map((t,index)=>
+        taskLine(t)+(index?button('Выше в плане','plan-raise',t.id):'')).join(''):'')+
       (stored?.declined?empty('На этот день план поставлен на паузу.'):'')+button('Редактировать план','plan-edit')+
-      (period==='day'?button(stored?.declined?'Вернуть план дня':'Сегодня без плана','plan-decline'):'')+
+      (period==='day'?button(stored?.declined?'Вернуть план дня':key===today()?'Сегодня без плана':'День без плана','plan-decline'):'')+
       (!stored?.declined&&period!=='month'&&suggested.length?button('Принять предложение','plan-accept'):'') )+
     card('Предложение',stored?.declined?empty('План дня на паузе.'):weekly||monthly||(suggested.length?suggested.map(t=>taskLine(t)).join(''):empty('Система пока не предложила задачи на этот период.')))+
     card('Предстоящие события',upcoming.length?upcoming.map(e=>'<p>'+esc(e.days[0]+' · '+e.title)+'</p>').join(''):empty('Событий для планирования пока нет.'))+'</div>';
@@ -557,7 +577,7 @@ function planView() {
 function editPlan() {
   const key=periodKey();
   const stored=life().plans?.[key]||{};
-  const suggested=period==='day'?app.dashboard.tasks.map(t=>t.id):period==='week'?app.dashboard.week.flatMap(slot=>slot.tasks.map(t=>t.id)):[];
+  const suggested=planSuggestions(key).map(t=>t.id);
   const valid=life().tasks.filter(t=>!t.done&&!['cancelled','delegated','archived'].includes(t.status));
   openForm('Редактировать план',field('Фокус','focus',stored.focus)+area('Что важно учесть','notes',stored.notes)+
     valid.map((t,i)=>check(t.title,'task_'+i,(stored.tasks||suggested).includes(t.id))).join(''),values=>{
@@ -918,6 +938,12 @@ document.addEventListener('click', async event => {
   if(action==='health-edit') trackEdit();
   if(action==='period') {period=id;render();}
   if(action==='finance-edit') editFinance();
+  if(action==='plan-shift'&&!writing) {if(id==='0') planDate='';else shiftPlan(Number(id));render();}
+  if(action==='plan-raise'&&!writing) updateLife(data=>{
+    const tasks=data.plans?.[periodKey()]?.tasks;
+    const index=tasks?.indexOf(id);
+    if(index>0) [tasks[index-1],tasks[index]]=[tasks[index],tasks[index-1]];
+  });
   if(action==='plan-edit') editPlan();
   if(action==='plan-decline'&&!writing) updateLife(data=>{
     const key=periodKey();
@@ -929,7 +955,7 @@ document.addEventListener('click', async event => {
     const key=periodKey();
     const plans=data.plans??={};
     const stored=plans[key]??={};
-    const suggested=period==='day'?app.dashboard.tasks:app.dashboard.week.flatMap(slot=>slot.tasks);
+    const suggested=planSuggestions(key);
     stored.tasks=[...new Set(suggested.map(t=>t.id))];
     stored.declined=false;
   });
