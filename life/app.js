@@ -10,7 +10,7 @@ telegram?.ready();
 const navigation = ['Сегодня', 'Задачи', '+', 'Цели', 'Ещё'];
 const desktopNavigation=['Проекты','Планирование','Трекеры','База 2027','Wishlist','Путешествия','Входящие','Отчёты','Настройки'];
 const areas = ['Личный бренд', 'Хореография', 'Финансы', 'Работа', 'Университет и IT', 'Здоровье', 'Личное', 'Путешествия'];
-const noteKinds = {inbox:'Входящие', idea:'Идея', note:'Заметка', assistant:'Поручение', tracker:'Для трекера', task:'Задача', goal:'Цель', content:'Публикация', task_draft:'Черновик задачи', habit:'Привычка', wishlist:'Желание', desired_event:'Желаемое событие', value:'Личная ценность'};
+const noteKinds = {inbox:'Входящие', idea:'Идея', note:'Заметка', assistant:'Поручение', tracker:'Для трекера', task:'Задача', goal:'Цель', project:'Проект', content:'Публикация', task_draft:'Черновик задачи', habit:'Привычка', wishlist:'Желание', desired_event:'Желаемое событие', value:'Личная ценность'};
 const measurements = {weight:'Вес, кг', steps:'Шаги', kcal:'Питание, ккал', p:'Белки, г', f:'Жиры, г', c:'Углеводы, г', sleepH:'Сон, ч', mood:'Настроение, 1–5', energy:'Энергия, 1–5'};
 let page = 'Сегодня';
 let app;
@@ -512,19 +512,37 @@ function personal2027() {
         button('Изменить','note-edit',n.id))).join('')+'</div></details>').join('');
 }
 
+let noteQuery='';
+function notesPage() {
+  const match=noteQuery.trim().toLocaleLowerCase('ru');
+  const notes=life().notes.filter(n=>n.kind==='note'&&[n.title,n.value,n.tags].some(x=>
+    String(x||'').toLocaleLowerCase('ru').includes(match))).reverse();
+  return '<div class="row spread"><h1>Заметки</h1>'+button('Новая заметка','plain-note-new',undefined,'primary')+'</div>'+
+    '<form id="note-search">'+field('Поиск по заметкам','query',noteQuery)+'<button>Найти</button></form>'+
+    '<div class="grid section-title">'+(notes.map(n=>card(n.title||'Заметка','<p>'+esc(n.value)+'</p>'+
+      '<small>'+esc(n.tags)+'</small><div>'+button('Изменить','note-edit',n.id)+'</div>')).join('')||empty('Заметок пока нет.'))+'</div>';
+}
+
 function noteForm(item = {}) {
   let content=area('Что у тебя на уме?','value',item.value);
   if (item.id) content+=select('Тип','kind',Object.entries(noteKinds),item.kind||'inbox')+
     field('Этап публикации или пометка','stage',item.stage)+field('Дата записи / публикации','date',item.date,'date');
+  if(item.id||item.kind==='note') content+=field('Заголовок','title',item.title)+field('Теги','tags',item.tags)+
+    select('Проект','project_id',[['','Без проекта'],...(life().projects||[]).map(p=>[p.id,p.title])],item.project_id)+
+    select('Цель','goal_id',[['','Без цели'],...life().goals.map(g=>[g.id,g.title])],item.goal_id);
   openForm(item.id?'Уточнить запись':'Выгрузить мысли',content,values=>{
     if (!values.value.trim()) throw new Error('Введи текст.');
     const data=structuredClone(life());
-    const note={...item,...values,id:item.id||crypto.randomUUID(),kind:values.kind||'inbox',date:values.date||today()};
+    const note={...item,...values,id:item.id||crypto.randomUUID(),kind:values.kind||item.kind||'inbox',date:values.date||today()};
     if (item.id) data.notes[data.notes.findIndex(n=>n.id===item.id)]=note;
     else data.notes.push(note);
     if (note.kind==='task'&&item.kind!=='task'&&!note.linked) {
       note.linked=crypto.randomUUID();
       data.tasks.push({id:note.linked,title:note.value.slice(0,180),description:note.value,minutes:15,lead:3,created:today()});
+    }
+    if(note.kind==='project'&&item.kind!=='project'&&!note.linked) {
+      note.linked=crypto.randomUUID();
+      (data.projects??=[]).push({id:note.linked,title:note.value.slice(0,180),description:note.value,status:'Запланирован'});
     }
     if (note.kind==='goal'&&item.kind!=='goal'&&!note.linked) {
       note.linked=crypto.randomUUID();
@@ -676,7 +694,7 @@ function settings() {
   const cfg=life().settings;
   return '<h1>Настройки</h1><div class="grid">'+card('Уведомления','<p>'+esc(cfg.timezone||'Europe/Moscow')+
     ' · '+esc(cfg.morning||'10:00')+' / '+esc(cfg.evening||'23:00')+'</p>'+button('Расписание и отдых','settings-edit'))+
-    card('Данные','<div class="row">'+button('Скачать резервную копию','backup')+button('Импорт JSON','import-json')+button('Обновить','refresh')+'</div>')+
+    card('Данные','<div class="row">'+button('Скачать резервную копию','backup')+button('Импорт JSON','import-json')+button('Сводка для ChatGPT','assistant-export')+button('Обновить','refresh')+'</div>')+
     (app.github?card('Запись подключена','<p>GitHub · vdvasina-life</p><div class="row">'+button('Изменить ключ','github-key')+
       button('Удалить ключ из vdvasina life','github-forget')+'</div>')+
       card('Google Calendar',app.calendar.status==='not_connected'
@@ -846,8 +864,12 @@ function render() {
       '<div class="grid">'+goalStates.map(([key,title])=>
         card(title,goals.filter(g=>g.status===key).map(g=>goalLine(g,true)).join('')||empty('Пока пусто.'))).join('')+'</div>';
   }
-  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Трекеры','Проекты','Путешествия','База 2027','Планирование','Отчёты','Финансы','Блог','Хореография','Wishlist','Настройки'].map(jump).join('')+'</div>';
+  if(page==='Ещё') view.innerHTML='<h1>Ещё</h1><div class="row">'+['Входящие','Заметки','Трекеры','Проекты','Путешествия','База 2027','Планирование','Отчёты','Финансы','Блог','Хореография','Wishlist','Настройки'].map(jump).join('')+'</div>';
   if(page==='Входящие') view.innerHTML=inbox();
+  if(page==='Заметки') {
+    view.innerHTML=notesPage();
+    $('note-search').onsubmit=event=>{event.preventDefault();noteQuery=new FormData(event.currentTarget).get('query');render();};
+  }
   if(page==='Wishlist') view.innerHTML=wishlist();
   if(page==='Проекты') view.innerHTML=projectPage();
   if(page==='Путешествия') view.innerHTML=projectPage(true);
@@ -874,7 +896,8 @@ function render() {
 
 function reviewTask(task) {
   openForm('Что сделать с задачей?', '<p>'+esc(task.title)+'</p>'+
-    select('Действие','operation',[['snooze','Перенести'],['cancel','Отменить'],['split','Разбить'],['backlog','В общую базу']])+
+    select('Действие','operation',[['snooze','Перенести'],['cancel','Отменить'],['split','Разбить'],['backlog','В общую базу'],['priority','Изменить приоритет']])+
+    select('Новый приоритет','priority',[[1,'Обычный'],[2,'Высокий'],[3,'Критичный']],task.priority??1)+
     field('Новая дата для переноса','until',delta(today(),1),'date')+
     area('Небольшие действия, по одному на строку','pieces'),v=>{
     const data=structuredClone(life());
@@ -884,7 +907,8 @@ function reviewTask(task) {
       t.snooze=v.until;
       if(t.date) t.date=v.until;
       t.deferrals=(t.deferrals||0)+1;
-    } else if(v.operation==='cancel') t.status='cancelled';
+    } else if(v.operation==='priority') t.priority=Number(v.priority);
+    else if(v.operation==='cancel') t.status='cancelled';
     else if(v.operation==='split') {
       const pieces=v.pieces.split('\n').map(x=>x.trim()).filter(Boolean);
       if(!pieces.length) throw new Error('Введи хотя бы одно небольшое действие.');
@@ -962,6 +986,7 @@ document.addEventListener('click', async event => {
     const project=(life().projects||[]).find(p=>p.id===id);
     if(project) taskForm({project_id:project.id,goal_id:project.goal_id});
   }
+  if(action==='plain-note-new') noteForm({kind:'note'});
   if(action==='note-new'||action==='note-edit') noteForm(life().notes.find(x=>x.id===id));
   if(action==='tracker'&&!writing) {trackerTab=id;render();}
   if(action==='health-edit') trackEdit();
@@ -1026,6 +1051,11 @@ document.addEventListener('click', async event => {
     }
   }
   if(action==='refresh'&&!writing) refresh();
+  if(action==='assistant-export') {
+    const goals=life().goals.filter(g=>g.status==='Активная').slice(0,3).map(g=>({title:g.title,next:g.next||'',progress:goalProgress(g)}));
+    const tasks=app.dashboard.tasks.slice(0,3).map(t=>({title:t.title,minutes:t.minutes,deadline:t.deadline||null}));
+    download('vdvasina-life-summary.json',{date:today(),goals,tasks,plan:life().plans?.[today()]?.focus||''});
+  }
   if(action==='backup') {
     try {download('vdvasina-life-backup.json',await api('backup'));}
     catch(error) {status(error.message);}
@@ -1039,10 +1069,19 @@ document.addEventListener('click', async event => {
     if(!Object.keys(drafts).length) {dialog.close();refresh();}
   }
   if(action==='starter') {
-    const t=[...app.dashboard.tasks].sort((a,b)=>a.minutes-b.minutes)[0];
-    const small=t?.subtasks?.find(x=>!x.done)?.title;
-    openForm('Один маленький шаг','<p>'+esc(small||(t&&t.minutes<=10?t.title:t?'Открой материалы к задаче «'+t.title+'» и выбери первый шаг.':'Запиши одну мысль, которая сейчас занимает внимание.'))+'</p>'+
-      (t?'':button('Выгрузить мысль','note-new')),null);
+    openForm('С чего начать?',button('5 минут','starter-pick','5')+button('15 минут','starter-pick','15')+
+      button('30 минут','starter-pick','30')+button('Мало сил','starter-pick','low')+button('Важное дело','starter-pick','important'),null);
+  }
+  if(action==='starter-pick') {
+    const budget=id==='low'?5:id==='important'?30:Number(id);
+    const candidates=[...app.dashboard.tasks].sort((a,b)=>id==='important'?
+      (b.priority||1)-(a.priority||1):(a.minutes||15)-(b.minutes||15));
+    const small=candidates.find(t=>(t.minutes||15)<=budget);
+    const first=id==='important'?candidates[0]:(small||candidates[0]);
+    const subtask=first?.subtasks?.find(x=>!x.done)?.title;
+    const suggestion=subtask||(first&&(first.minutes||15)<=budget?first.title:
+      first?'Открой материалы к задаче «'+first.title+'» и выбери первый шаг.':'Запиши одну мысль, которая сейчас занимает внимание.');
+    openForm('Один маленький шаг','<p>'+esc(suggestion)+'</p>'+(first?'':button('Выгрузить мысль','note-new')),null);
   }
 });
 window.addEventListener('focus',()=>{if(app&&!writing&&!dialog.open&&page!=='Трекеры'&&!Object.keys(drafts).length)refresh();});
