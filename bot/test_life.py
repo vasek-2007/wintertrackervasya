@@ -106,6 +106,19 @@ class LifeTest(unittest.TestCase):
         self.assertIsNone(goal_progress({"steps":[]}))
         self.assertEqual(goal_progress({"steps":[{"done":True},{"done":False}]}),0.5)
 
+    def test_calendar_recurrence(self):
+        day = datetime.date(2027, 1, 31)
+        task = {"id":"a","date":day.isoformat(),"repeat_mode":"monthly"}
+        complete(task,day)
+        complete(task,day)
+        self.assertEqual(task["date"],"2027-02-28")
+        self.assertEqual(len(task["completions"]),1)
+        complete(task,datetime.date(2027,2,28))
+        self.assertEqual(task["date"],"2027-03-31")
+        weekdays = {"id":"b","repeat_mode":"weekdays","repeat_weekdays":[1,3]}
+        complete(weekdays,day)
+        self.assertEqual(weekdays["start"],"2027-02-01")
+
     def test_other_sender_does_not_edit(self):
         life = {"tasks":[],"notes":[],"goals":[],"settings":{"timezone":"UTC"}}
         process({"message":{"chat":{"type":"private","id":1},"from":{"id":2},"text":"/task test"}},
