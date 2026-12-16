@@ -2,7 +2,7 @@
   "chat_id": 871919305,
   "last_prompt": "2026-12-14",
   "last_week": "2026-12-06",
-  "offset": 565254501,
+  "offset": 565254502,
   "seen": [
     565254405,
     565254406,
@@ -95,7 +95,14 @@
       "reminder": true
     }
   },
-  "queue": [],
+  "queue": [
+    {
+      "text": "Сохранила во входящих.",
+      "markup": null,
+      "survey": null,
+      "outbox": null
+    }
+  ],
   "life_evening": "2026-12-15",
   "life_morning": "2026-12-16",
   "outbox_seen": [

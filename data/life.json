@@ -1429,6 +1429,13 @@
       "value": "Настроить персональную систему vdvasina life",
       "kind": "task_draft",
       "stage": "Дом, быт и организация жизни"
+    },
+    {
+      "id": "telegram-565254501",
+      "value": "сон запиши",
+      "date": "2026-12-16",
+      "kind": "inbox",
+      "attachment": "2026-12-16_565254501.jpg"
     }
   ],
   "settings": {
