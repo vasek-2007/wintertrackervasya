@@ -125,6 +125,11 @@ def report_message(title, result):
     if result["goals"]:
         lines += ["Активные цели"] + [g["title"] + (f" · {round(g['progress'] * 100)}%" if g["progress"] is not None else "")
                                      for g in result["goals"][:3]]
+    lines.append(f"Публикаций за период: {result['publications']}")
+    if result["projects"]:
+        lines += ["Выполненные задачи по проектам"] + [
+            f"{p['title']} · {p['completed']}" for p in result["projects"][:5]
+        ]
     if result["review"]:
         lines += ["На пересмотр: " + ", ".join(result["review"][:5])]
     return "\n".join(lines)
