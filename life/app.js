@@ -172,7 +172,7 @@ function taskLine(t, controls = false) {
   const state = t.status === 'archived'?'В архиве':t.status === 'delegated'?'Делегирована':t.status==='cancelled'?'Отменена':t.snooze>today()?'Отложена':'';
   const detail = [t.deadline?'Срок '+t.deadline:t.date?'На '+t.date:'',t.category,t.minutes+' мин',state].filter(Boolean).join(' · ');
   return '<article class="task '+(t.done?'complete':'')+'"><div class="row spread"><strong class="grow">'+esc(t.title)+'</strong>'+
-    (!t.done && !['cancelled','delegated','archived'].includes(t.status)?button('✓','task-done',t.id):'')+
+    (!t.done && !['cancelled','delegated','archived'].includes(t.status)&&!t.completions?.includes(today())?button('✓','task-done',t.id):'')+
     (controls?button('Изменить','task-edit',t.id):'')+'</div><small>'+esc(detail)+'</small>'+
     (controls&&t.description?'<p>'+esc(t.description)+'</p>':'')+
     (controls&&!t.done&&!['cancelled','archived'].includes(t.status)?'<div class="row">'+button('Пересмотреть','task-review',t.id)+'</div>':'')+'</article>';
@@ -241,6 +241,37 @@ function projectPage(travel=false) {
     (archive.length?'<details><summary>Архив проектов</summary><div class="grid">'+archive.map(renderProject).join('')+'</div></details>':'');
 }
 
+function completeTask(task, day) {
+  const history=task.completions??=[];
+  if(history.includes(day)) return;
+  history.push(day);
+  let next;
+  if(task.repeat_mode==='monthly') {
+    const value=new Date(day+'T12:00Z');
+    const anchor=task.repeat_anchor||Number((task.date||task.deadline||task.start||day).slice(8));
+    task.repeat_anchor=anchor;
+    value.setUTCDate(1);
+    value.setUTCMonth(value.getUTCMonth()+1);
+    const limit=new Date(Date.UTC(value.getUTCFullYear(),value.getUTCMonth()+1,0)).getUTCDate();
+    value.setUTCDate(Math.min(anchor,limit));
+    next=value.toISOString().slice(0,10);
+  } else if(task.repeat_mode==='weekdays'&&task.repeat_weekdays?.length) {
+    for(let i=1;i<=7;i++) {
+      const candidate=delta(day,i);
+      const weekday=new Date(candidate+'T12:00Z').getUTCDay()||7;
+      if(task.repeat_weekdays.includes(weekday)){next=candidate;break;}
+    }
+  } else {
+    const interval={daily:1,weekly:7,none:0}[task.repeat_mode]??task.repeat_days??0;
+    if(interval>0) next=delta(day,interval);
+  }
+  if(!next){task.done=true;task.completed_on=day;return;}
+  if(task.date) task.date=next;
+  if(task.deadline) task.deadline=next;
+  task.start=next;
+  task.snooze='';
+}
+
 function taskForm(item = {}) {
   const categories = item.category && !areas.includes(item.category) ? [item.category,...areas] : areas;
   const content = field('Задача','title',item.title,'text',{required:'',maxlength:180})+area('Описание','description',item.description)+
@@ -249,12 +280,18 @@ function taskForm(item = {}) {
     field('Дедлайн','deadline',item.deadline,'date')+field('Назначить на дату','date',item.date,'date')+
     field('Актуальна с','start',item.start,'date')+field('Показать за, дней','lead',item.lead??3,'number',{min:0,max:366,required:''})+
     field('Длительность, мин','minutes',item.minutes??15,'number',{min:1,max:1440,required:''})+
-    field('Повтор через, дней','repeat_days',item.repeat_days??0,'number',{min:0,max:366,required:''})+
+    select('Повтор','repeat_mode',[
+      ['none','Без повтора'],['daily','Каждый день'],['weekly','Каждую неделю'],['monthly','Каждый месяц'],
+      ['weekdays','По дням недели'],['interval','Через заданное число дней']
+    ],item.repeat_mode||(item.repeat_days>0?'interval':'none'))+
+    field('Интервал в днях','repeat_days',item.repeat_days??0,'number',{min:0,max:366,required:''})+
     field('Отложена до','snooze',item.snooze,'date')+
     select('Статус','status',[['open','В работе'],['delegated','Делегирована'],['cancelled','Отменена'],['archived','В архиве']],item.status)+
     select('Цель','goal_id',[['','Без цели'],...life().goals.map(g=>[g.id,g.title])],item.goal_id)+
     select('Проект','project_id',[['','Без проекта'],...(life().projects||[]).filter(p=>p.status!=='Архив'||p.id===item.project_id).map(p=>[p.id,p.title])],item.project_id)+'</div>'+
-    area('Подзадачи, по одной на строку','subtasks',(item.subtasks||[]).map(s=>s.title).join('\n'))+
+    '<fieldset><legend>Дни недели для повторов</legend><div class="row">'+
+    ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((label,i)=>check(label,'weekday_'+(i+1),item.repeat_weekdays?.includes(i+1))).join('')+
+    '</div></fieldset>'+area('Подзадачи, по одной на строку','subtasks',(item.subtasks||[]).map(s=>s.title).join('\n'))+
     (item.subtasks||[]).map((s,i)=>check(s.title,'subtask_'+i,s.done)).join('')+
     (item.done?check('Выполнена','done',true):'');
   openForm(item.id?'Изменить задачу':'Новая задача', content, values => {
@@ -265,7 +302,12 @@ function taskForm(item = {}) {
       const index=(item.subtasks||[]).findIndex(s=>s.title===title);
       return {title,done:index>=0&&Boolean(values['subtask_'+index])};
     });
-    for (const key of Object.keys(updated)) if (key.startsWith('subtask_')) delete updated[key];
+    updated.repeat_weekdays=[1,2,3,4,5,6,7].filter(day=>values['weekday_'+day]);
+    if(updated.repeat_mode==='weekdays'&&!updated.repeat_weekdays.length) throw new Error('Выбери дни недели.');
+    if(updated.repeat_mode==='interval'&&Number(updated.repeat_days)<1) throw new Error('Введи интервал от одного дня.');
+    if(updated.repeat_mode!=='monthly'||updated.date!==item.date||updated.deadline!==item.deadline||updated.start!==item.start) delete updated.repeat_anchor;
+    if(updated.repeat_mode!=='interval') updated.repeat_days=0;
+    for (const key of Object.keys(updated)) if (key.startsWith('subtask_')||key.startsWith('weekday_')) delete updated[key];
     for (const key of ['priority','lead','minutes','repeat_days']) updated[key] = Number(updated[key]);
     if (item.id) data.tasks[data.tasks.findIndex(t=>t.id===item.id)]=updated;
     else data.tasks.push(updated);
@@ -539,12 +581,13 @@ function prepareImport(input) {
       }
       if(existing.has(item.id)) {duplicates++;continue;}
       const textKeys=['description','deadline','date','start','snooze','area','reason','criterion','result','next',
-        'notes','goal_id','project_id','status','kind','stage','category','created','completed_on'];
+        'notes','goal_id','project_id','status','kind','stage','category','created','completed_on','repeat_mode'];
       const entry={id:item.id,[field]:item[field]};
       for(const field of textKeys) if(typeof item[field]==='string') entry[field]=item[field];
-      for(const field of ['target','measured','priority','repeat_days','deferrals','minutes','lead']) {
+      for(const field of ['target','measured','priority','repeat_days','deferrals','minutes','lead','repeat_anchor']) {
         if(typeof item[field]==='number'&&Number.isFinite(item[field])) entry[field]=item[field];
       }
+      if(Array.isArray(item.repeat_weekdays)) entry.repeat_weekdays=item.repeat_weekdays.filter(day=>Number.isInteger(day)&&day>=1&&day<=7);
       if(typeof item.done==='boolean') entry.done=item.done;
       for(const field of ['steps','subtasks']) if(Array.isArray(item[field])) {
         entry[field]=item[field].filter(x=>x&&typeof x.title==='string').map(x=>({
@@ -741,13 +784,7 @@ document.addEventListener('click', async event => {
   if(action==='task-review'&&t) reviewTask(t);
   if(action==='task-done'&&t&&!writing) updateLife(data=>{
     const task=data.tasks.find(x=>x.id===id);
-    (task.completions??=[]).push(today());
-    if(task.repeat_days>0) {
-      task.start=delta(today(),task.repeat_days);
-      if(task.date)task.date=task.start;
-      if(task.deadline)task.deadline=task.start;
-      task.snooze='';
-    } else {task.done=true;task.completed_on=today();}
+    completeTask(task,today());
   });
   if(action==='screenshot') {
     openForm('Добавить скриншот','<label>Скриншот<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label>',async values=>{
