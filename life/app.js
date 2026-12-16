@@ -569,14 +569,64 @@ function planSuggestions(key) {
   return (life().weekly_suggestions?.[key]||[]).map(id=>living.find(t=>t.id===id)).filter(Boolean);
 }
 
+function savedPlan(key) {
+  const plans=life().plans||{};
+  return period==='week'?plans['week:'+key]||plans[key]:plans[key];
+}
+
+function weekDays(key) {
+  return Array.from({length:7},(_,i)=>delta(key,i));
+}
+
+function weekAssignments(key) {
+  return weekDays(key).map(day=>{
+    const ids=life().plans?.[day]?.tasks||[];
+    return {day,tasks:ids.map(id=>life().tasks.find(t=>t.id===id)).filter(t=>t&&!['archived','cancelled'].includes(t.status))};
+  });
+}
+
+function distributeWeek() {
+  const key=periodKey();
+  const previous=weekAssignments(key);
+  const availableDays=weekDays(key).filter(day=>day>=today());
+  if(!availableDays.length) {status('Эта неделя уже закончилась.');return;}
+  const assignments=previous.filter(slot=>availableDays.includes(slot.day));
+  const open=task=>!task.done&&!['archived','cancelled','delegated'].includes(task.status);
+  const chosen=(savedPlan(key)?.tasks||[]).map(id=>life().tasks.find(t=>t.id===id)).filter(Boolean);
+  const tasks=[...new Map([...chosen,...planSuggestions(key),...assignments.flatMap(slot=>slot.tasks)]
+    .filter(open).map(task=>[task.id,task])).values()];
+  if(!tasks.length) {status('Сначала добавь задачи в план недели.');return;}
+  openForm('Распределить задачи по дням',tasks.map((task,i)=>select(task.title,'day_'+i,
+    [['','Оставить в плане недели'],...opts(availableDays)],assignments.find(slot=>slot.tasks.includes(task))?.day)).join(''),values=>{
+    const data=structuredClone(life());
+    const plans=data.plans??={};
+    const ids=new Set(tasks.map(task=>task.id));
+    const week=plans['week:'+key]??={};
+    week.tasks=[...new Set([...(week.tasks||[]),...ids])];
+    for(const day of availableDays) {
+      const current=plans[day]||{};
+      const picked=tasks.filter((_,i)=>values['day_'+i]===day).map(task=>task.id);
+      if(!picked.length&&!(current.tasks||[]).some(id=>ids.has(id))) continue;
+      const next=[...(current.tasks||[]).filter(id=>!ids.has(id)),...picked];
+      const active=next.filter(id=>data.tasks.some(t=>t.id===id&&open(t))).length;
+      if(active>3) throw new Error('В '+day+' уже больше трёх активных приоритетов.');
+      plans[day]={...current,tasks:next,...(picked.length?{declined:false}:{})};
+    }
+    return save('life',data);
+  });
+}
+
 function planView() {
   const key=periodKey();
-  const stored=life().plans?.[key];
+  const stored=savedPlan(key);
   const titles={day:'День',week:'Неделя',month:'Месяц'};
   const upcoming=(app.calendar.events||[]).filter(e=>e.days.some(d=>d>=today())).slice(0,8);
   const suggested=planSuggestions(key);
   const weekly=period==='week'&&key===periodKey(today())?app.dashboard.week.filter(slot=>slot.tasks.length).map(slot=>
     '<p><small>'+esc(slot.date)+'</small></p>'+slot.tasks.map(t=>taskLine(t)).join('')).join(''):'';
+  const assigned=period==='week'?weekAssignments(key).filter(slot=>slot.tasks.length).map(slot=>
+    '<p><small>'+esc(slot.day)+' · '+slot.tasks.reduce((n,t)=>n+(Number(t.minutes)||15),0)+' мин запланировано</small></p>'+
+    slot.tasks.map(t=>taskLine(t)).join('')).join(''):'';
   const monthly=period==='month'?life().goals.filter(g=>g.status==='Активная').slice(0,3).map(g=>goalLine(g)).join(''):'';
   return '<h1>Планирование</h1><div class="row">'+Object.entries(titles).map(([v,label])=>button(label,'period',v,v===period?'primary':'')).join('')+
     '</div><div class="row section-title">'+button('← Назад','plan-shift','-1')+
@@ -588,13 +638,14 @@ function planView() {
       (stored?.declined?empty('На этот день план поставлен на паузу.'):'')+button('Редактировать план','plan-edit')+
       (period==='day'?button(stored?.declined?'Вернуть план дня':key===today()?'Сегодня без плана':'День без плана','plan-decline'):'')+
       (!stored?.declined&&period!=='month'&&suggested.length?button('Принять предложение','plan-accept'):'') )+
+    (period==='week'?card('Распределение по дням',(assigned||empty('Пока ничего не распределено.'))+button('Распределить по дням','plan-distribute')):'')+
     card('Предложение',stored?.declined?empty('План дня на паузе.'):weekly||monthly||(suggested.length?suggested.map(t=>taskLine(t)).join(''):empty('Система пока не предложила задачи на этот период.')))+
     card('Предстоящие события',upcoming.length?upcoming.map(e=>'<p>'+esc(e.days[0]+' · '+e.title)+'</p>').join(''):empty('Событий для планирования пока нет.'))+'</div>';
 }
 
 function editPlan() {
   const key=periodKey();
-  const stored=life().plans?.[key]||{};
+  const stored=savedPlan(key)||{};
   const suggested=planSuggestions(key).map(t=>t.id);
   const valid=life().tasks.filter(t=>!t.done&&!['cancelled','delegated','archived'].includes(t.status));
   openForm('Редактировать план',field('Фокус','focus',stored.focus)+area('Что важно учесть','notes',stored.notes)+
@@ -602,7 +653,7 @@ function editPlan() {
     const data=structuredClone(life());
     const tasks=valid.filter((_,i)=>values['task_'+i]).map(t=>t.id);
     if(period==='day'&&tasks.length>3) throw new Error('Выбери не более трёх приоритетов.');
-    (data.plans??={})[key]={focus:values.focus,notes:values.notes,tasks};
+    (data.plans??={})[period==='week'?'week:'+key:key]={focus:values.focus,notes:values.notes,tasks};
     return save('life',data);
   });
 }
@@ -884,7 +935,10 @@ function render() {
     view.innerHTML='<h1>Трекеры</h1><div class="row">'+button('Здоровье и спорт','tracker','winter',trackerTab==='winter'?'primary':'')+
       button('Учёба','tracker','study',trackerTab==='study'?'primary':'')+'</div>'+
       (trackerTab==='winter'?'<div class="row section-title">'+field('Дата для редактирования','health_date',selectedHealthDate||today(),'date',{max:today()})+
-      button('Редактировать показатели','health-edit')+'</div>':'')+'<div id="tracker"></div>'+
+      button('Редактировать показатели','health-edit')+'</div>':
+        '<details class="section-title"><summary>Учебные задачи</summary>'+
+        life().tasks.filter(t=>t.category==='Университет и IT'&&!['archived','cancelled'].includes(t.status)).map(t=>taskLine(t,true)).join('')+
+        button('Добавить учебную задачу','study-task')+'</details>')+'<div id="tracker"></div>'+
       (app.github?'<div class="section-title">'+button('Запись подключена','github-key')+'</div>':'');
     const root=$('tracker').attachShadow({mode:'open'});
     if(trackerTab==='winter') mountWinter(root,structuredClone(doc('days')),today(),data=>save('days',data));
@@ -935,6 +989,7 @@ document.addEventListener('click', async event => {
   const {action,id}=target.dataset;
   const t=life().tasks.find(x=>x.id===id);
   if(action==='close') dialog.close();
+  if(action==='study-task') taskForm({category:'Университет и IT'});
   if(action==='task-new'||(action==='task-edit'&&t)) taskForm(t);
   if(action==='task-review'&&t) reviewTask(t);
   if(action==='task-done'&&t&&!writing) updateLife(data=>{
@@ -994,10 +1049,11 @@ document.addEventListener('click', async event => {
   if(action==='finance-edit') editFinance();
   if(action==='plan-shift'&&!writing) {if(id==='0') planDate='';else shiftPlan(Number(id));render();}
   if(action==='plan-raise'&&!writing) updateLife(data=>{
-    const tasks=data.plans?.[periodKey()]?.tasks;
+    const tasks=data.plans?.[period==='week'?'week:'+periodKey():periodKey()]?.tasks;
     const index=tasks?.indexOf(id);
     if(index>0) [tasks[index-1],tasks[index]]=[tasks[index],tasks[index-1]];
   });
+  if(action==='plan-distribute'&&!writing) distributeWeek();
   if(action==='plan-edit') editPlan();
   if(action==='plan-decline'&&!writing) updateLife(data=>{
     const key=periodKey();
@@ -1008,7 +1064,7 @@ document.addEventListener('click', async event => {
   if(action==='plan-accept'&&!writing) updateLife(data=>{
     const key=periodKey();
     const plans=data.plans??={};
-    const stored=plans[key]??={};
+    const stored=plans[period==='week'?'week:'+key:key]??={};
     const suggested=planSuggestions(key);
     stored.tasks=[...new Set(suggested.map(t=>t.id))];
     stored.declined=false;
