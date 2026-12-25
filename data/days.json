@@ -444,13 +444,40 @@
       "drivers": [],
       "sleepH": 5.95,
       "bed": "01:47",
-      "steps": 8202,
-      "burn": 656,
+      "steps": 8213,
+      "burn": 662,
       "kcal": 1503,
       "p": 91.88,
       "f": 67.15,
       "c": 146.68
+    },
+    "2026-12-23": {
+      "workouts": [],
+      "feelings": [],
+      "drivers": [],
+      "steps": 7771,
+      "burn": 634,
+      "sleepH": 9.55,
+      "bed": "22:34"
+    },
+    "2026-12-24": {
+      "workouts": [],
+      "feelings": [],
+      "drivers": [],
+      "steps": 6634,
+      "burn": 480,
+      "sleepH": 6.82,
+      "bed": "01:20"
+    },
+    "2026-12-25": {
+      "workouts": [],
+      "feelings": [],
+      "drivers": [],
+      "steps": 3699,
+      "burn": 364,
+      "sleepH": 10.83,
+      "bed": "23:11"
     }
   },
-  "updated": "2026-12-23T12:33:15.651Z"
+  "updated": "2026-12-25T21:00:04.774Z"
 }
