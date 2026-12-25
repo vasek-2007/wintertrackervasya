@@ -164,7 +164,30 @@ def move_task(task, target, day, state):
     enqueue(state,message)
 
 
-def process(update, owner, life, health, study, state, inbox_write=None):
+CALENDAR_BUTTONS = {"inline_keyboard": [[
+    {"text": label, "callback_data": f"calendar:{key}"}
+    for key, label in (("today", "Сегодня"), ("tomorrow", "Завтра"), ("week", "Неделя"))
+]]}
+
+
+def calendar_message(calendar, day, scope):
+    if (calendar or {}).get("status") != "connected":
+        return "Календарь пока недоступен. Попробуй чуть позже."
+    offsets = {"today": [0], "tomorrow": [1], "daily": [0, 1], "week": range(7)}[scope]
+    if scope == "week":
+        day -= timedelta(days=day.weekday())
+    blocks = []
+    weekdays = ("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+    for offset in offsets:
+        date = day + timedelta(days=offset)
+        title = weekdays[date.weekday()] if scope == "week" else ("Сегодня", "Завтра")[offset]
+        lines = [f"{e['time'] or 'Весь день'} · {e['title']}"
+                 for e in calendar["events"] if date.isoformat() in e["days"]]
+        blocks.append(f"{title}, {date:%d.%m}\n" + "\n".join(lines or ["Нет событий"]))
+    return ("Неделя\n\n" if scope == "week" else "") + "\n\n".join(blocks)
+
+
+def process(update, owner, life, health, study, state, inbox_write=None, calendar=None):
     cb = update.get("callback_query")
     now = local_now(life)
     day = now.date()
@@ -173,7 +196,9 @@ def process(update, owner, life, health, study, state, inbox_write=None):
         if not owned(cb.get("message", {}), owner, cb.get("from")):
             return
         action, _, value = cb.get("data", "").partition(":")
-        if action in ("skip", "later") and value in state.get("surveys", {}):
+        if action == "calendar" and value in {"today", "tomorrow", "week"}:
+            enqueue(state, calendar_message(calendar, day, value), CALENDAR_BUTTONS)
+        elif action in ("skip", "later") and value in state.get("surveys", {}):
             record = state["surveys"][value]
             if action == "skip":
                 record["skipped"] = True
@@ -215,13 +240,16 @@ def process(update, owner, life, health, study, state, inbox_write=None):
     when = datetime.fromtimestamp(msg["date"], now.tzinfo)
     content = (msg.get("text") or msg.get("caption") or "").strip()
     if content in ("/start", "/help"):
-        keyboard = [row.copy() for row in MENU]
+        keyboard = [["Календарь", "Опрос"], ["Отчёт", "Посещаемость"]]
         url = os.getenv("MINI_APP_URL")
         if url and url.startswith("https://"):
-            enqueue(state, "Персональный план и трекеры",
-                    {"inline_keyboard": [[{"text": "Открыть vdvasina life", "web_app": {"url": url}}]]})
+            enqueue(state, "Зимний и учебный трекеры",
+                    {"inline_keyboard": [[{"text": "Открыть зимний трекер", "web_app": {"url": url}}]]})
         enqueue(state, "Можно написать мысль, прислать скриншот или выбрать действие.\n\n/today — сводка дня, /week — за неделю, /plan — план.",
                 {"keyboard": keyboard, "resize_keyboard": True})
+        return
+    if content in ("Календарь", "/calendar"):
+        enqueue(state, calendar_message(calendar, day, "daily"), CALENDAR_BUTTONS)
         return
     if content.lower().startswith("поручение:"):
         value = content.split(":",1)[1].strip()
@@ -351,17 +379,11 @@ def schedule(life, health, study, state, now, calendar):
         if kind == "morning":
             if now.time() >= at.fromisoformat(cfg.get("evening") or "23:00"):
                 continue
-            from life_server import agenda
-            saved_plan = life.get("plans",{}).get(iso,{})
-            if not saved_plan.get("declined"):
-                selection = agenda(life, health, study, calendar, day)["tasks"]
-                if "tasks" in saved_plan:
-                    tasks_by_id = {t["id"]:t for t in life["tasks"] if not t.get("done")
-                                   and t.get("status") not in ("cancelled","archived","delegated")}
-                    selection = [tasks_by_id[key] for key in saved_plan["tasks"] if key in tasks_by_id][:3]
-                enqueue(state, plan_message(selection), task_buttons(selection))
-                for task in selection:
-                    task["last_suggested"] = iso
+            if calendar.get("status") != "connected":
+                continue
+            if now.weekday() == 0:
+                enqueue(state, calendar_message(calendar, day, "week"), CALENDAR_BUTTONS)
+            enqueue(state, calendar_message(calendar, day, "daily"), CALENDAR_BUTTONS)
             previous_day = day - timedelta(days=1)
             yesterday = previous_day.isoformat()
             previous = state.get("surveys", {}).get(yesterday, {})
@@ -376,18 +398,8 @@ def schedule(life, health, study, state, now, calendar):
                 ("месяц", cfg.get("monthly", True) and (day + timedelta(days=1)).day == 1, day.day),
             ):
                 if enabled:
-                    report = report_for(life, health, study, day, length)
-                    enqueue(state, report_message(f"Итоги за {name}", report))
-                    if name == "неделю":
-                        monday = day + timedelta(days=1)
-                        from life_server import week_plan
-                        week = week_plan(life, health, study, calendar, monday)
-                        suggested = [t["id"] for slot in week for t in slot["tasks"]]
-                        life.setdefault("weekly_suggestions", {})[monday.isoformat()] = suggested
-                        lines = [slot["date"] + " · " + ", ".join(t["title"] for t in slot["tasks"])
-                                 for slot in week if slot["tasks"]]
-                        if lines:
-                            enqueue(state, "Предложение на следующую неделю\n" + "\n".join(lines))
+                    build_report = legacy.report.weekly if name == "неделю" else legacy.report.monthly
+                    enqueue(state, build_report(health, day))
         state["life_" + kind] = iso
     for key, record in state.get("surveys", {}).items():
         if record.get("snooze") and datetime.fromisoformat(record["snooze"]) <= now:
@@ -412,7 +424,7 @@ def cycle(store, owner, inbox_write=None):
             uid = update["update_id"]
             if uid < state.get("offset", 0):
                 continue
-            process(update, owner, life, health, study, state, inbox_write)
+            process(update, owner, life, health, study, state, inbox_write, calendar)
             state["offset"] = uid + 1
         now = local_now(life)
         legacy.sync_study(health, now.date(), study)
