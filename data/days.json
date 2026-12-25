@@ -436,7 +436,9 @@
       "steps": 8356,
       "burn": 548,
       "sleepH": 7.52,
-      "bed": "03:10"
+      "bed": "03:10",
+      "study": "attended",
+      "study_src": "auto"
     },
     "2026-12-22": {
       "workouts": [],
@@ -449,7 +451,9 @@
       "kcal": 1503,
       "p": 91.88,
       "f": 67.15,
-      "c": 146.68
+      "c": 146.68,
+      "study": "attended",
+      "study_src": "auto"
     },
     "2026-12-23": {
       "workouts": [],
@@ -476,7 +480,16 @@
       "steps": 3699,
       "burn": 364,
       "sleepH": 10.83,
-      "bed": "23:11"
+      "bed": "23:11",
+      "study": "attended",
+      "study_src": "auto"
+    },
+    "2026-12-26": {
+      "workouts": [],
+      "feelings": [],
+      "drivers": [],
+      "study": "attended",
+      "study_src": "auto"
     }
   },
   "updated": "2026-12-25T21:00:04.774Z"
