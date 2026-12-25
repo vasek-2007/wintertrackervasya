@@ -159,16 +159,98 @@
       "view_hash": "230b83a601ecb0384949cf57356f2b1fe560660b7e451b4ecb3bfbd58a74eb03"
     },
     "2026-12-24": {
-      "reminder": false,
+      "reminder": true,
       "messages": [
         852
       ],
       "view_hash": "b02ca8d64576fda601e167856698e6731d1bd26944e99e272241c0ed2984bb0f"
     }
   },
-  "queue": [],
+  "queue": [
+    {
+      "text": "План дня\nНа сегодня можно оставить свободное время.",
+      "markup": {
+        "inline_keyboard": []
+      },
+      "survey": null,
+      "outbox": null
+    },
+    {
+      "text": "Можно дописать за 24.12.2026\n\nОсталось: настроение, энергия, итоги дня, витамины, питание, шаги, сон, тренировки.\n\n🙂 — настроение · ⚡ — энергия\n\nОстальное пришли ответом на это сообщение, можно по одному.\nНапример: заметка: спокойно закончила день",
+      "markup": {
+        "inline_keyboard": [
+          [
+            {
+              "text": "🙂 1",
+              "callback_data": "m:2026-12-24:1"
+            },
+            {
+              "text": "🙂 2",
+              "callback_data": "m:2026-12-24:2"
+            },
+            {
+              "text": "🙂 3",
+              "callback_data": "m:2026-12-24:3"
+            },
+            {
+              "text": "🙂 4",
+              "callback_data": "m:2026-12-24:4"
+            },
+            {
+              "text": "🙂 5",
+              "callback_data": "m:2026-12-24:5"
+            }
+          ],
+          [
+            {
+              "text": "⚡ 1",
+              "callback_data": "e:2026-12-24:1"
+            },
+            {
+              "text": "⚡ 2",
+              "callback_data": "e:2026-12-24:2"
+            },
+            {
+              "text": "⚡ 3",
+              "callback_data": "e:2026-12-24:3"
+            },
+            {
+              "text": "⚡ 4",
+              "callback_data": "e:2026-12-24:4"
+            },
+            {
+              "text": "⚡ 5",
+              "callback_data": "e:2026-12-24:5"
+            }
+          ],
+          [
+            {
+              "text": "Витамины: нет",
+              "callback_data": "v:2026-12-24:0"
+            },
+            {
+              "text": "Витамины: да",
+              "callback_data": "v:2026-12-24:1"
+            }
+          ],
+          [
+            {
+              "text": "Пропустить",
+              "callback_data": "skip:2026-12-24"
+            },
+            {
+              "text": "Через час",
+              "callback_data": "later:2026-12-24"
+            }
+          ]
+        ]
+      },
+      "survey": "2026-12-24",
+      "outbox": null
+    }
+  ],
   "life_evening": "2026-12-24",
-  "life_morning": "2026-12-24",
+  "life_morning": "2026-12-25",
   "outbox_seen": [
     "f8da3534473df0d5e35420c5446cdbacf9f5462a161f6e00818f0ae9ad3d0313",
     "23a25eec8acec70f4eedb01ea6913e3d8caee1a3f66c412158db8017216659d2",
