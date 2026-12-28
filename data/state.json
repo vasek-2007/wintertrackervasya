@@ -188,84 +188,14 @@
       "view_hash": "bbf79231e623ec64498ce63ad67551b405abf5cd3a9461724e9d143af60bcd76"
     },
     "2026-12-28": {
-      "reminder": false
+      "reminder": false,
+      "messages": [
+        859
+      ],
+      "view_hash": "2a02e4f7138ba1022532be5b2d0e6a69cd7b6631ec67d934df9a9446182b5dd3"
     }
   },
-  "queue": [
-    {
-      "text": "Опрос за 28.12.2026\n\nОсталось: настроение, энергия, итоги дня, витамины, питание, шаги, сон, тренировки.\n\n🙂 — настроение · ⚡ — энергия\n\nОстальное пришли ответом на это сообщение, можно по одному.\nНапример: заметка: спокойно закончила день",
-      "markup": {
-        "inline_keyboard": [
-          [
-            {
-              "text": "🙂 1",
-              "callback_data": "m:2026-12-28:1"
-            },
-            {
-              "text": "🙂 2",
-              "callback_data": "m:2026-12-28:2"
-            },
-            {
-              "text": "🙂 3",
-              "callback_data": "m:2026-12-28:3"
-            },
-            {
-              "text": "🙂 4",
-              "callback_data": "m:2026-12-28:4"
-            },
-            {
-              "text": "🙂 5",
-              "callback_data": "m:2026-12-28:5"
-            }
-          ],
-          [
-            {
-              "text": "⚡ 1",
-              "callback_data": "e:2026-12-28:1"
-            },
-            {
-              "text": "⚡ 2",
-              "callback_data": "e:2026-12-28:2"
-            },
-            {
-              "text": "⚡ 3",
-              "callback_data": "e:2026-12-28:3"
-            },
-            {
-              "text": "⚡ 4",
-              "callback_data": "e:2026-12-28:4"
-            },
-            {
-              "text": "⚡ 5",
-              "callback_data": "e:2026-12-28:5"
-            }
-          ],
-          [
-            {
-              "text": "Витамины: нет",
-              "callback_data": "v:2026-12-28:0"
-            },
-            {
-              "text": "Витамины: да",
-              "callback_data": "v:2026-12-28:1"
-            }
-          ],
-          [
-            {
-              "text": "Пропустить",
-              "callback_data": "skip:2026-12-28"
-            },
-            {
-              "text": "Через час",
-              "callback_data": "later:2026-12-28"
-            }
-          ]
-        ]
-      },
-      "survey": "2026-12-28",
-      "outbox": null
-    }
-  ],
+  "queue": [],
   "life_evening": "2026-12-28",
   "life_morning": "2026-12-25",
   "outbox_seen": [
